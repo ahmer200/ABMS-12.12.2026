@@ -1,0 +1,6 @@
+{
+  "name": "ABMS",
+  "description": "ABMS Inventory, Sales, Purchase, Shipments, Reports, Chat, and Accounting App with Offline Auto-Sync and Cloud Backup",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

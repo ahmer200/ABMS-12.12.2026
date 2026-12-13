@@ -1,0 +1,282 @@
+{
+  "entities": {
+    "WorkspaceProfile": {
+      "title": "WorkspaceProfile",
+      "description": "Company profile, theme, language, font scale, low stock limit, and backup metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyName": { "type": "string" },
+        "address": { "type": "string" },
+        "phones": { "type": "string" },
+        "email": { "type": "string" },
+        "logoUri": { "type": "string" },
+        "darkMode": { "type": "boolean" },
+        "language": { "type": "string", "enum": ["EN", "UR"] },
+        "fontSize": { "type": "string", "enum": ["SMALL", "MEDIUM", "LARGE"] },
+        "lowStockLimit": { "type": "number" },
+        "defaultRmbRate": { "type": "number" },
+        "lastBackupAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyName", "darkMode", "language", "fontSize", "lowStockLimit", "defaultRmbRate", "lastBackupAtMillis", "createdAt", "updatedAt"]
+    },
+    "EmployeeRecord": {
+      "title": "EmployeeRecord",
+      "description": "Employee login credentials, role permissions, and allowed screens/reports.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "pinHash": { "type": "string" },
+        "role": { "type": "string", "enum": ["OWNER", "STAFF"] },
+        "canEdit": { "type": "boolean" },
+        "canDelete": { "type": "boolean" },
+        "canChat": { "type": "boolean" },
+        "fingerprintEnabled": { "type": "boolean" },
+        "allowedScreensCsv": { "type": "string" },
+        "allowedReportsCsv": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "code", "name", "pinHash", "role", "canEdit", "canDelete", "canChat", "fingerprintEnabled", "allowedScreensCsv", "allowedReportsCsv", "createdAt", "updatedAt"]
+    },
+    "MasterDataItem": {
+      "title": "MasterDataItem",
+      "description": "Master dropdown item for Category, Sub Category, Unit, Colour, Size, Shape, 1TP, Supplier, Shipment Mode.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "masterType": { "type": "string" },
+        "name": { "type": "string" },
+        "normalizedName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "masterType", "name", "normalizedName", "createdAt", "updatedAt"]
+    },
+    "PartyContact": {
+      "title": "PartyContact",
+      "description": "Customer or Vendor directory contact.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "partyType": { "type": "string", "enum": ["CUSTOMER", "VENDOR"] },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "email": { "type": "string" },
+        "openingBalance": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "partyType", "name", "phone", "address", "email", "openingBalance", "createdAt", "updatedAt"]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "SKU inventory item with 8-field uniqueness key, RMB cent, Ferigd, Cost PKR, and QR payload.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "skuId": { "type": "string" },
+        "skuName": { "type": "string" },
+        "category": { "type": "string" },
+        "subCategory": { "type": "string" },
+        "colour": { "type": "string" },
+        "size": { "type": "string" },
+        "shape": { "type": "string" },
+        "oneTp": { "type": "string" },
+        "unit": { "type": "string" },
+        "batchNo": { "type": "string" },
+        "centRmb": { "type": "number" },
+        "pricePkr": { "type": "number" },
+        "ferigdAmount": { "type": "number" },
+        "ferigdMode": { "type": "string" },
+        "rmbToPkrRate": { "type": "number" },
+        "costPkr": { "type": "number" },
+        "openingQty": { "type": "number" },
+        "inHandQty": { "type": "number" },
+        "recDate": { "type": "string" },
+        "remarks": { "type": "string" },
+        "supplierName": { "type": "string" },
+        "qrPayload": { "type": "string" },
+        "createdByCode": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "skuId", "skuName", "category", "subCategory", "colour", "size", "shape", "oneTp", "unit", "batchNo", "centRmb", "pricePkr", "ferigdAmount", "ferigdMode", "rmbToPkrRate", "costPkr", "openingQty", "inHandQty", "recDate", "qrPayload", "createdByCode", "createdAt", "updatedAt"]
+    },
+    "BusinessTransaction": {
+      "title": "BusinessTransaction",
+      "description": "Sale, Purchase, Return, Payment, Expense, or Carry transaction.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "txType": { "type": "string", "enum": ["SALE", "PURCHASE", "RETURN", "PAYMENT", "EXPENSE", "CARRY"] },
+        "invoiceNo": { "type": "string" },
+        "partyId": { "type": "string" },
+        "partyName": { "type": "string" },
+        "partyPhone": { "type": "string" },
+        "shipmentMode": { "type": "string" },
+        "paymentMethod": { "type": "string", "enum": ["CASH", "BANK", "JAZZCASH", "EASYPAISA"] },
+        "totalAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "balanceAmount": { "type": "number" },
+        "dispatched": { "type": "boolean" },
+        "returnForInvoice": { "type": "string" },
+        "remarks": { "type": "string" },
+        "itemsJson": { "type": "string" },
+        "createdByCode": { "type": "string" },
+        "txDate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "txType", "invoiceNo", "partyName", "paymentMethod", "totalAmount", "paidAmount", "balanceAmount", "dispatched", "itemsJson", "createdByCode", "txDate", "createdAt", "updatedAt"]
+    },
+    "ShipmentRecord": {
+      "title": "ShipmentRecord",
+      "description": "Shipment tracking row with boxes, weight, rate, amount, payments, and party items.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "shipmentDate": { "type": "string" },
+        "mode": { "type": "string" },
+        "boxes": { "type": "integer" },
+        "weightKg": { "type": "number" },
+        "detail": { "type": "string" },
+        "supplierName": { "type": "string" },
+        "rate": { "type": "number" },
+        "amount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "status": { "type": "string" },
+        "partyItemsJson": { "type": "string" },
+        "paymentsJson": { "type": "string" },
+        "createdByCode": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "shipmentDate", "mode", "boxes", "weightKg", "detail", "supplierName", "rate", "amount", "paidAmount", "status", "partyItemsJson", "paymentsJson", "createdByCode", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "In-app 1-to-1 and group chat message with text or attachment up to 50MB.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "roomId": { "type": "string" },
+        "roomTitle": { "type": "string" },
+        "groupChat": { "type": "boolean" },
+        "senderCode": { "type": "string" },
+        "senderName": { "type": "string" },
+        "msgType": { "type": "string", "enum": ["TEXT", "PHOTO", "PDF", "INVOICE", "QR", "VOICE"] },
+        "text": { "type": "string" },
+        "attachmentName": { "type": "string" },
+        "attachmentUri": { "type": "string" },
+        "attachmentSizeBytes": { "type": "integer" },
+        "refId": { "type": "string" },
+        "sentAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "roomId", "roomTitle", "groupChat", "senderCode", "senderName", "msgType", "text", "attachmentSizeBytes", "sentAtMillis", "createdAt", "updatedAt"]
+    },
+    "ImportantTask": {
+      "title": "ImportantTask",
+      "description": "Important Kaam task item displayed on Dashboard.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "note": { "type": "string" },
+        "done": { "type": "boolean" },
+        "createdByCode": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "done", "createdByCode", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Owner-only audit trail for edits, deletes, sales, purchases, and double-entry overrides.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "actorCode": { "type": "string" },
+        "actorName": { "type": "string" },
+        "actionType": { "type": "string" },
+        "entityType": { "type": "string" },
+        "entityId": { "type": "string" },
+        "summary": { "type": "string" },
+        "overrideReason": { "type": "string" },
+        "createdAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "actorCode", "actorName", "actionType", "entityType", "entityId", "summary", "createdAtMillis", "createdAt", "updatedAt"]
+    },
+    "BackupSnapshot": {
+      "title": "BackupSnapshot",
+      "description": "Daily 3:00 AM PKT or manual backup snapshot retained for 30 days.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "backupDateKey": { "type": "string" },
+        "createdAtMillis": { "type": "integer" },
+        "payloadJson": { "type": "string" },
+        "itemCount": { "type": "integer" },
+        "txCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "backupDateKey", "createdAtMillis", "payloadJson", "itemCount", "txCount", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/workspace/{docId}": {
+      "schema": { "$ref": "#/entities/WorkspaceProfile" },
+      "description": "Workspace company profile and settings."
+    },
+    "/users/{userId}/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/EmployeeRecord" },
+      "description": "Employee login codes, PIN hashes, and role permissions."
+    },
+    "/users/{userId}/master_data/{masterId}": {
+      "schema": { "$ref": "#/entities/MasterDataItem" },
+      "description": "Master data options used across dropdowns."
+    },
+    "/users/{userId}/parties/{partyId}": {
+      "schema": { "$ref": "#/entities/PartyContact" },
+      "description": "Customer and vendor directory records."
+    },
+    "/users/{userId}/inventory/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Inventory SKUs with QR and costing."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/BusinessTransaction" },
+      "description": "Sales, purchases, returns, payments, expenses, and carry records."
+    },
+    "/users/{userId}/shipments/{shipmentId}": {
+      "schema": { "$ref": "#/entities/ShipmentRecord" },
+      "description": "Shipments by Sea and By Air."
+    },
+    "/users/{userId}/chat_messages/{msgId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "In-app chat messages."
+    },
+    "/users/{userId}/important_tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/ImportantTask" },
+      "description": "Dashboard Important Kaam items."
+    },
+    "/users/{userId}/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Owner audit trail."
+    },
+    "/users/{userId}/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/BackupSnapshot" },
+      "description": "30-day rolling cloud backup snapshots."
+    }
+  }
+}

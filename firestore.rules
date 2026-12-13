@@ -1,0 +1,366 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasValidTimestampsOnCreate(data) {
+      return data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function hasValidTimestampsOnUpdate(data) {
+      return data.createdAt == existing().createdAt &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWorkspaceProfile(data, userId) {
+      return data.userId == userId &&
+             data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120 &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 300)) &&
+             (!('phones' in data) || (data.phones is string && data.phones.size() <= 120)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('logoUri' in data) || (data.logoUri is string && data.logoUri.size() <= 1000)) &&
+             data.darkMode is bool &&
+             data.language in ['EN', 'UR'] &&
+             data.fontSize in ['SMALL', 'MEDIUM', 'LARGE'] &&
+             data.lowStockLimit is number && data.lowStockLimit >= 0 &&
+             data.defaultRmbRate is number && data.defaultRmbRate >= 0 &&
+             data.lastBackupAtMillis is int && data.lastBackupAtMillis >= 0;
+    }
+
+    function isValidEmployee(data, userId) {
+      return data.userId == userId &&
+             data.code is string && data.code.size() >= 1 && data.code.size() <= 60 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.pinHash is string && data.pinHash.size() >= 4 && data.pinHash.size() <= 128 &&
+             data.role in ['OWNER', 'STAFF'] &&
+             data.canEdit is bool &&
+             data.canDelete is bool &&
+             data.canChat is bool &&
+             data.fingerprintEnabled is bool &&
+             data.allowedScreensCsv is string && data.allowedScreensCsv.size() <= 500 &&
+             data.allowedReportsCsv is string && data.allowedReportsCsv.size() <= 500;
+    }
+
+    function isValidMasterData(data, userId) {
+      return data.userId == userId &&
+             data.masterType is string && data.masterType.size() >= 1 && data.masterType.size() <= 50 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.normalizedName is string && data.normalizedName.size() >= 1 && data.normalizedName.size() <= 120;
+    }
+
+    function isValidParty(data, userId) {
+      return data.userId == userId &&
+             data.partyType in ['CUSTOMER', 'VENDOR'] &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.phone is string && data.phone.size() <= 40 &&
+             data.address is string && data.address.size() <= 300 &&
+             data.email is string && data.email.size() <= 120 &&
+             data.openingBalance is number;
+    }
+
+    function isValidInventoryItem(data, userId) {
+      return data.userId == userId &&
+             data.skuId is string && data.skuId.size() >= 1 && data.skuId.size() <= 80 &&
+             data.skuName is string && data.skuName.size() >= 1 && data.skuName.size() <= 200 &&
+             data.category is string && data.category.size() <= 80 &&
+             data.subCategory is string && data.subCategory.size() <= 80 &&
+             data.colour is string && data.colour.size() <= 80 &&
+             data.size is string && data.size.size() <= 80 &&
+             data.shape is string && data.shape.size() <= 80 &&
+             data.oneTp is string && data.oneTp.size() <= 80 &&
+             data.unit is string && data.unit.size() <= 50 &&
+             data.batchNo is string && data.batchNo.size() <= 80 &&
+             data.centRmb is number && data.centRmb >= 0 &&
+             data.pricePkr is number && data.pricePkr >= 0 &&
+             data.ferigdAmount is number && data.ferigdAmount >= 0 &&
+             data.ferigdMode is string && data.ferigdMode.size() <= 40 &&
+             data.rmbToPkrRate is number && data.rmbToPkrRate >= 0 &&
+             data.costPkr is number && data.costPkr >= 0 &&
+             data.openingQty is number && data.openingQty >= 0 &&
+             data.inHandQty is number &&
+             data.recDate is string && data.recDate.size() <= 40 &&
+             (!('remarks' in data) || (data.remarks is string && data.remarks.size() <= 500)) &&
+             (!('supplierName' in data) || (data.supplierName is string && data.supplierName.size() <= 120)) &&
+             data.qrPayload is string && data.qrPayload.size() >= 1 && data.qrPayload.size() <= 500 &&
+             data.createdByCode is string && data.createdByCode.size() >= 1 && data.createdByCode.size() <= 60;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.userId == userId &&
+             data.txType in ['SALE', 'PURCHASE', 'RETURN', 'PAYMENT', 'EXPENSE', 'CARRY'] &&
+             data.invoiceNo is string && data.invoiceNo.size() >= 1 && data.invoiceNo.size() <= 80 &&
+             (!('partyId' in data) || (data.partyId is string && data.partyId.size() <= 128)) &&
+             data.partyName is string && data.partyName.size() <= 120 &&
+             (!('partyPhone' in data) || (data.partyPhone is string && data.partyPhone.size() <= 40)) &&
+             (!('shipmentMode' in data) || (data.shipmentMode is string && data.shipmentMode.size() <= 40)) &&
+             data.paymentMethod in ['CASH', 'BANK', 'JAZZCASH', 'EASYPAISA'] &&
+             data.totalAmount is number && data.totalAmount >= 0 &&
+             data.paidAmount is number && data.paidAmount >= 0 &&
+             data.balanceAmount is number &&
+             data.dispatched is bool &&
+             (!('returnForInvoice' in data) || (data.returnForInvoice is string && data.returnForInvoice.size() <= 80)) &&
+             (!('remarks' in data) || (data.remarks is string && data.remarks.size() <= 500)) &&
+             data.itemsJson is string && data.itemsJson.size() <= 150000 &&
+             data.createdByCode is string && data.createdByCode.size() >= 1 && data.createdByCode.size() <= 60 &&
+             data.txDate is string && data.txDate.size() <= 40;
+    }
+
+    function isValidShipment(data, userId) {
+      return data.userId == userId &&
+             data.shipmentDate is string && data.shipmentDate.size() >= 1 && data.shipmentDate.size() <= 40 &&
+             data.mode is string && data.mode.size() >= 1 && data.mode.size() <= 40 &&
+             data.boxes is int && data.boxes >= 0 &&
+             data.weightKg is number && data.weightKg >= 0 &&
+             data.detail is string && data.detail.size() <= 300 &&
+             data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 120 &&
+             data.rate is number && data.rate >= 0 &&
+             data.amount is number && data.amount >= 0 &&
+             data.paidAmount is number && data.paidAmount >= 0 &&
+             data.status is string && data.status.size() >= 1 && data.status.size() <= 40 &&
+             data.partyItemsJson is string && data.partyItemsJson.size() <= 150000 &&
+             data.paymentsJson is string && data.paymentsJson.size() <= 100000 &&
+             data.createdByCode is string && data.createdByCode.size() >= 1 && data.createdByCode.size() <= 60;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId == userId &&
+             data.roomId is string && data.roomId.size() >= 1 && data.roomId.size() <= 120 &&
+             data.roomTitle is string && data.roomTitle.size() >= 1 && data.roomTitle.size() <= 120 &&
+             data.groupChat is bool &&
+             data.senderCode is string && data.senderCode.size() >= 1 && data.senderCode.size() <= 60 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100 &&
+             data.msgType in ['TEXT', 'PHOTO', 'PDF', 'INVOICE', 'QR', 'VOICE'] &&
+             data.text is string && data.text.size() <= 10000 &&
+             (!('attachmentName' in data) || (data.attachmentName is string && data.attachmentName.size() <= 200)) &&
+             (!('attachmentUri' in data) || (data.attachmentUri is string && data.attachmentUri.size() <= 2000)) &&
+             data.attachmentSizeBytes is int && data.attachmentSizeBytes >= 0 && data.attachmentSizeBytes <= 52428800 &&
+             (!('refId' in data) || (data.refId is string && data.refId.size() <= 128)) &&
+             data.sentAtMillis is int && data.sentAtMillis >= 0;
+    }
+
+    function isValidImportantTask(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 500)) &&
+             data.done is bool &&
+             data.createdByCode is string && data.createdByCode.size() >= 1 && data.createdByCode.size() <= 60;
+    }
+
+    function isValidAuditLog(data, userId) {
+      return data.userId == userId &&
+             data.actorCode is string && data.actorCode.size() >= 1 && data.actorCode.size() <= 60 &&
+             data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 100 &&
+             data.actionType is string && data.actionType.size() >= 1 && data.actionType.size() <= 60 &&
+             data.entityType is string && data.entityType.size() >= 1 && data.entityType.size() <= 60 &&
+             data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1000 &&
+             (!('overrideReason' in data) || (data.overrideReason is string && data.overrideReason.size() <= 500)) &&
+             data.createdAtMillis is int && data.createdAtMillis >= 0;
+    }
+
+    function isValidBackupSnapshot(data, userId) {
+      return data.userId == userId &&
+             data.backupDateKey is string && data.backupDateKey.size() >= 1 && data.backupDateKey.size() <= 40 &&
+             data.createdAtMillis is int && data.createdAtMillis >= 0 &&
+             data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 900000 &&
+             data.itemCount is int && data.itemCount >= 0 &&
+             data.txCount is int && data.txCount >= 0;
+    }
+
+    match /users/{userId}/workspace/{docId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(docId);
+      allow create: if isOwner(userId) && isValidId(docId) &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidWorkspaceProfile(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'companyName', 'darkMode', 'language', 'fontSize', 'lowStockLimit', 'defaultRmbRate', 'lastBackupAtMillis', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'companyName', 'address', 'phones', 'email', 'logoUri', 'darkMode', 'language', 'fontSize', 'lowStockLimit', 'defaultRmbRate', 'lastBackupAtMillis', 'createdAt', 'updatedAt']);
+      allow update: if isOwner(userId) && isValidId(docId) &&
+                       hasValidTimestampsOnUpdate(incoming()) &&
+                       isValidWorkspaceProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['companyName', 'address', 'phones', 'email', 'logoUri', 'darkMode', 'language', 'fontSize', 'lowStockLimit', 'defaultRmbRate', 'lastBackupAtMillis', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(docId);
+    }
+
+    match /users/{userId}/employees/{employeeId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(employeeId);
+      allow create: if isOwner(userId) && isValidId(employeeId) &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidEmployee(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'code', 'name', 'pinHash', 'role', 'canEdit', 'canDelete', 'canChat', 'fingerprintEnabled', 'allowedScreensCsv', 'allowedReportsCsv', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'code', 'name', 'pinHash', 'role', 'canEdit', 'canDelete', 'canChat', 'fingerprintEnabled', 'allowedScreensCsv', 'allowedReportsCsv', 'createdAt', 'updatedAt']);
+      allow update: if isOwner(userId) && isValidId(employeeId) &&
+                       hasValidTimestampsOnUpdate(incoming()) &&
+                       isValidEmployee(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['code', 'name', 'pinHash', 'role', 'canEdit', 'canDelete', 'canChat', 'fingerprintEnabled', 'allowedScreensCsv', 'allowedReportsCsv', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(employeeId);
+    }
+
+    match /users/{userId}/master_data/{masterId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(masterId);
+      allow create: if isOwner(userId) && isValidId(masterId) &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidMasterData(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'masterType', 'name', 'normalizedName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'masterType', 'name', 'normalizedName', 'createdAt', 'updatedAt']);
+      allow update: if isOwner(userId) && isValidId(masterId) &&
+                       hasValidTimestampsOnUpdate(incoming()) &&
+                       isValidMasterData(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['masterType', 'name', 'normalizedName', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(masterId);
+    }
+
+    match /users/{userId}/parties/{partyId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(partyId);
+      allow create: if isOwner(userId) && isValidId(partyId) &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidParty(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'partyType', 'name', 'phone', 'address', 'email', 'openingBalance', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'partyType', 'name', 'phone', 'address', 'email', 'openingBalance', 'createdAt', 'updatedAt']);
+      allow update: if isOwner(userId) && isValidId(partyId) &&
+                       hasValidTimestampsOnUpdate(incoming()) &&
+                       isValidParty(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['partyType', 'name', 'phone', 'address', 'email', 'openingBalance', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(partyId);
+    }
+
+    match /users/{userId}/inventory/{itemId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(itemId);
+      allow create: if isOwner(userId) && isValidId(itemId) &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidInventoryItem(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'skuId', 'skuName', 'category', 'subCategory', 'colour', 'size', 'shape', 'oneTp', 'unit', 'batchNo', 'centRmb', 'pricePkr', 'ferigdAmount', 'ferigdMode', 'rmbToPkrRate', 'costPkr', 'openingQty', 'inHandQty', 'recDate', 'qrPayload', 'createdByCode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'skuId', 'skuName', 'category', 'subCategory', 'colour', 'size', 'shape', 'oneTp', 'unit', 'batchNo', 'centRmb', 'pricePkr', 'ferigdAmount', 'ferigdMode', 'rmbToPkrRate', 'costPkr', 'openingQty', 'inHandQty', 'recDate', 'remarks', 'supplierName', 'qrPayload', 'createdByCode', 'createdAt', 'updatedAt']);
+      allow update: if isOwner(userId) && isValidId(itemId) &&
+                       hasValidTimestampsOnUpdate(incoming()) &&
+                       isValidInventoryItem(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['skuName', 'centRmb', 'pricePkr', 'ferigdAmount', 'ferigdMode', 'rmbToPkrRate', 'costPkr', 'openingQty', 'inHandQty', 'recDate', 'remarks', 'supplierName', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(itemId);
+    }
+
+    match /users/{userId}/transactions/{txId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(txId);
+      allow create: if isOwner(userId) && isValidId(txId) &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidTransaction(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'txType', 'invoiceNo', 'partyName', 'paymentMethod', 'totalAmount', 'paidAmount', 'balanceAmount', 'dispatched', 'itemsJson', 'createdByCode', 'txDate', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'txType', 'invoiceNo', 'partyId', 'partyName', 'partyPhone', 'shipmentMode', 'paymentMethod', 'totalAmount', 'paidAmount', 'balanceAmount', 'dispatched', 'returnForInvoice', 'remarks', 'itemsJson', 'createdByCode', 'txDate', 'createdAt', 'updatedAt']);
+      allow update: if isOwner(userId) && isValidId(txId) &&
+                       hasValidTimestampsOnUpdate(incoming()) &&
+                       isValidTransaction(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'balanceAmount', 'dispatched', 'remarks', 'itemsJson', 'paymentMethod', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(txId);
+    }
+
+    match /users/{userId}/shipments/{shipmentId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(shipmentId);
+      allow create: if isOwner(userId) && isValidId(shipmentId) &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidShipment(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'shipmentDate', 'mode', 'boxes', 'weightKg', 'detail', 'supplierName', 'rate', 'amount', 'paidAmount', 'status', 'partyItemsJson', 'paymentsJson', 'createdByCode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'shipmentDate', 'mode', 'boxes', 'weightKg', 'detail', 'supplierName', 'rate', 'amount', 'paidAmount', 'status', 'partyItemsJson', 'paymentsJson', 'createdByCode', 'createdAt', 'updatedAt']);
+      allow update: if isOwner(userId) && isValidId(shipmentId) &&
+                       hasValidTimestampsOnUpdate(incoming()) &&
+                       isValidShipment(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['shipmentDate', 'mode', 'boxes', 'weightKg', 'detail', 'supplierName', 'rate', 'amount', 'paidAmount', 'status', 'partyItemsJson', 'paymentsJson', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(shipmentId);
+    }
+
+    match /users/{userId}/chat_messages/{msgId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(msgId);
+      allow create: if isOwner(userId) && isValidId(msgId) &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidChatMessage(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'roomId', 'roomTitle', 'groupChat', 'senderCode', 'senderName', 'msgType', 'text', 'attachmentSizeBytes', 'sentAtMillis', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'roomId', 'roomTitle', 'groupChat', 'senderCode', 'senderName', 'msgType', 'text', 'attachmentName', 'attachmentUri', 'attachmentSizeBytes', 'refId', 'sentAtMillis', 'createdAt', 'updatedAt']);
+      allow update: if isOwner(userId) && isValidId(msgId) &&
+                       hasValidTimestampsOnUpdate(incoming()) &&
+                       isValidChatMessage(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['text', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(msgId);
+    }
+
+    match /users/{userId}/important_tasks/{taskId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(taskId);
+      allow create: if isOwner(userId) && isValidId(taskId) &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidImportantTask(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'title', 'done', 'createdByCode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'note', 'done', 'createdByCode', 'createdAt', 'updatedAt']);
+      allow update: if isOwner(userId) && isValidId(taskId) &&
+                       hasValidTimestampsOnUpdate(incoming()) &&
+                       isValidImportantTask(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'note', 'done', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(taskId);
+    }
+
+    match /users/{userId}/audit_logs/{logId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(logId);
+      allow create: if isOwner(userId) && isValidId(logId) &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidAuditLog(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'actorCode', 'actorName', 'actionType', 'entityType', 'entityId', 'summary', 'createdAtMillis', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'actorCode', 'actorName', 'actionType', 'entityType', 'entityId', 'summary', 'overrideReason', 'createdAtMillis', 'createdAt', 'updatedAt']);
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /users/{userId}/backups/{backupId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(backupId);
+      allow create: if isOwner(userId) && isValidId(backupId) &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidBackupSnapshot(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'backupDateKey', 'createdAtMillis', 'payloadJson', 'itemCount', 'txCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'backupDateKey', 'createdAtMillis', 'payloadJson', 'itemCount', 'txCount', 'createdAt', 'updatedAt']);
+      allow update: if isOwner(userId) && isValidId(backupId) &&
+                       hasValidTimestampsOnUpdate(incoming()) &&
+                       isValidBackupSnapshot(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['payloadJson', 'itemCount', 'txCount', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(backupId);
+    }
+  }
+}
