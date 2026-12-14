@@ -170,9 +170,11 @@ class DailyBackupWorker(
                         partyType = p.optString("partyType", "CUSTOMER"),
                         name = p.optString("name"),
                         phone = p.optString("phone"),
+                        city = p.optString("city"),
                         address = p.optString("address"),
                         email = p.optString("email"),
-                        openingBalance = p.optDouble("openingBalance", 0.0)
+                        openingBalance = p.optDouble("openingBalance", 0.0),
+                        notes = p.optString("notes")
                     )
                 )
             }

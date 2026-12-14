@@ -198,3 +198,18 @@ object AbmsDateUtils {
         return nf.format(value)
     }
 }
+
+object AbmsAuthSecurity {
+    const val OWNER_ID = "emp_ahmer"
+    const val OWNER_EMAIL = "ahmer.iqbal.khan@gmail.com"
+    const val OWNER_CODE = "ABMS-AHMER-4829"
+    const val OWNER_NAME = "Ahmer"
+    const val OWNER_PASSWORD_SHA256 = "2fa20227808708eaeec704ff49a92bbec545ca6054048221be8078038a2ed195"
+
+    fun sha256Hex(input: String): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(input.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+}
+

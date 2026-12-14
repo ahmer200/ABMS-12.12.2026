@@ -158,8 +158,8 @@ object AbmsJsonMapper {
             parties.forEach { p ->
                 put(JSONObject().apply {
                     put("id", p.id); put("partyType", p.partyType); put("name", p.name)
-                    put("phone", p.phone); put("address", p.address); put("email", p.email)
-                    put("openingBalance", p.openingBalance)
+                    put("phone", p.phone); put("city", p.city); put("address", p.address)
+                    put("email", p.email); put("openingBalance", p.openingBalance); put("notes", p.notes)
                 })
             }
         })

@@ -118,23 +118,23 @@ object AbmsStrings {
             screenKey = AppScreen.INVENTORY.code,
             titleEn = "5. Inventory & RMB Costing",
             titleUr = "5. انوینٹری اور لاگت کا حساب",
-            searchKeywords = "inventory stock cent rmb ferigd sea air cost pkr اسٹاک سینٹ لاگت",
-            summaryEn = "Inspect single-line stock tables with Vendor Rate in RMB (Cent), single-line Ferigd (By Sea / By Air), optional RMB-to-PKR conversion, and auto Cost PKR.",
-            summaryUr = "سنگل لائن اسٹاک ٹیبل میں RMB سینٹ، فیریگڈ (سمندری/ہوائی) اور RMB سے PKR لاگت کا مکمل حساب دیکھیں۔",
+            searchKeywords = "inventory stock cent rmb freight ferigd sea air cost pkr اسٹاک سینٹ لاگت",
+            summaryEn = "Inspect single-line stock tables with Vendor Rate in RMB (Cent), single-line Freight (By Sea / By Air), optional RMB-to-PKR conversion, and auto Cost PKR.",
+            summaryUr = "سنگل لائن اسٹاک ٹیبل میں RMB سینٹ، فریٹ (سمندری/ہوائی) اور RMB سے PKR لاگت کا مکمل حساب دیکھیں۔",
             stepsEn = listOf(
                 "Cent shows Vendor Rate in RMB; e.g. 500000 x 0.021 RMB = 10500 RMB.",
-                "Ferigd appears in one line as 'Ferigd 1.80 By Sea' or 'Ferigd 1.65 By Air'.",
+                "Freight appears in one line as 'Freight 1.80 By Sea' or 'Freight 1.65 By Air'.",
                 "Enter or update RMB to PKR rate (optional) to compute Cost PKR.",
-                "Export full Stock list to Excel CSV or PDF anytime."
+                "Use Bulk Excel Import/Export inside Purchase, Vendor, or Customer."
             ),
             stepsUr = listOf(
                 "سینٹ RMB ریٹ دکھاتا ہے، مثلاً 500000 x 0.021 RMB = 10500 RMB۔",
-                "فیریگڈ ایک ہی لائن میں 'Ferigd 1.80 By Sea' یا 'By Air' کی صورت میں نظر آتا ہے۔",
+                "فریٹ ایک ہی لائن میں 'Freight 1.80 By Sea' یا 'By Air' کی صورت میں نظر آتا ہے۔",
                 "لاگت PKR جاننے کے لیے اختیاری RMB تا PKR ریٹ درج کریں۔",
-                "مکمل اسٹاک فہرست ایکسل یا پی ڈی ایف میں ڈاؤن لوڈ کریں۔"
+                "بلک ایکسل امپورٹ/ایکسپورٹ Purchase، Vendor اور Customer میں دستیاب ہے۔"
             ),
-            visualNodesEn = listOf("Cent x Qty RMB", "Ferigd Line", "RMB -> PKR", "Export CSV/PDF"),
-            visualNodesUr = listOf("سینٹ RMB", "فیریگڈ لائن", "لاگت PKR", "ایکسپورٹ")
+            visualNodesEn = listOf("Cent x Qty RMB", "Freight Line", "RMB -> PKR", "Stock Table"),
+            visualNodesUr = listOf("سینٹ RMB", "فریٹ لائن", "لاگت PKR", "اسٹاک")
         ),
         ManualGuideSection(
             id = "shipments",

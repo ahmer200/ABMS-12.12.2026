@@ -3,6 +3,8 @@ package com.example.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.backup.DailyBackupWorker
+import com.example.data.export.PartyBulkRow
+import com.example.data.export.PurchaseBulkRow
 import com.example.data.local.*
 import com.example.data.remote.FirebaseSyncManager
 import com.example.model.*
@@ -102,15 +104,59 @@ class AbmsViewModel(
         }
     }
 
-    suspend fun loginWithCodeAndPin(code: String, pin: String): Result<EmployeeEntity> {
-        if (dao.getEmployeesOnce().isEmpty()) {
-            AbmsDatabase.seedDefaultsIfEmpty(dao)
+    suspend fun loginWithCodeAndPin(loginId: String, password: String): Result<EmployeeEntity> {
+        AbmsDatabase.seedDefaultsIfEmpty(dao)
+        val cleanId = loginId.trim()
+        if (cleanId.isBlank() || password.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Email / User ID and Password are required"))
         }
-        val trimmedCode = code.trim()
-        val emp = dao.findEmployeeByCode(trimmedCode)
-            ?: return Result.failure(IllegalArgumentException("Employee code not found"))
-        if (emp.pinHash != pin.trim()) {
-            return Result.failure(IllegalArgumentException("Invalid PIN"))
+        val pwHash = AbmsAuthSecurity.sha256Hex(password)
+
+        if (cleanId.equals(AbmsAuthSecurity.OWNER_EMAIL, ignoreCase = true)) {
+            if (pwHash != AbmsAuthSecurity.OWNER_PASSWORD_SHA256) {
+                return Result.failure(IllegalArgumentException("Invalid Email or Password"))
+            }
+            val owner = dao.getEmployeesOnce()
+                .firstOrNull { it.id == AbmsAuthSecurity.OWNER_ID || it.role == EmployeeRole.OWNER.code }
+                ?.copy(
+                    id = AbmsAuthSecurity.OWNER_ID,
+                    code = AbmsAuthSecurity.OWNER_CODE,
+                    name = AbmsAuthSecurity.OWNER_NAME,
+                    pinHash = AbmsAuthSecurity.OWNER_PASSWORD_SHA256,
+                    role = EmployeeRole.OWNER.code,
+                    canEdit = true,
+                    canDelete = true,
+                    canChat = true,
+                    fingerprintEnabled = false,
+                    allowedScreensCsv = AppScreen.entries.joinToString(",") { it.code },
+                    allowedReportsCsv = ReportType.entries.joinToString(",") { it.code }
+                ) ?: EmployeeEntity(
+                    id = AbmsAuthSecurity.OWNER_ID,
+                    code = AbmsAuthSecurity.OWNER_CODE,
+                    name = AbmsAuthSecurity.OWNER_NAME,
+                    pinHash = AbmsAuthSecurity.OWNER_PASSWORD_SHA256,
+                    role = EmployeeRole.OWNER.code,
+                    canEdit = true,
+                    canDelete = true,
+                    canChat = true,
+                    fingerprintEnabled = false,
+                    allowedScreensCsv = AppScreen.entries.joinToString(",") { it.code },
+                    allowedReportsCsv = ReportType.entries.joinToString(",") { it.code }
+                )
+            _currentEmployee.value = owner
+            logAudit("LOGIN", "EMPLOYEE", owner.id, "Owner login: ${AbmsAuthSecurity.OWNER_EMAIL}")
+            return Result.success(owner)
+        }
+
+        val emp = dao.getEmployeesOnce().firstOrNull {
+            it.id != AbmsAuthSecurity.OWNER_ID &&
+                it.role != EmployeeRole.OWNER.code &&
+                it.code.equals(cleanId, ignoreCase = true)
+        } ?: return Result.failure(IllegalArgumentException("Invalid Email / User ID or Password"))
+
+        val pinMatches = password == emp.pinHash || password.trim() == emp.pinHash || pwHash == emp.pinHash
+        if (!pinMatches) {
+            return Result.failure(IllegalArgumentException("Invalid Email / User ID or Password"))
         }
         _currentEmployee.value = emp
         logAudit("LOGIN", "EMPLOYEE", emp.id, "Logged in: ${emp.code}")
@@ -118,31 +164,37 @@ class AbmsViewModel(
     }
 
     suspend fun loginOwnerWithFingerprint(): Result<EmployeeEntity> {
-        if (dao.getEmployeesOnce().isEmpty()) {
-            AbmsDatabase.seedDefaultsIfEmpty(dao)
-        }
-        val owner = dao.getEmployeesOnce().firstOrNull { it.role == EmployeeRole.OWNER.code && it.fingerprintEnabled }
-            ?: return Result.failure(IllegalStateException("Owner fingerprint login is not enabled"))
-        _currentEmployee.value = owner
-        logAudit("FINGERPRINT_LOGIN", "EMPLOYEE", owner.id, "Owner fingerprint login: ${owner.code}")
-        return Result.success(owner)
+        return Result.failure(IllegalStateException("Email and Password login required"))
     }
 
     fun logoutEmployee() {
         _currentEmployee.value = null
     }
 
-    fun currentRoleIsOwner(): Boolean = _currentEmployee.value?.role == EmployeeRole.OWNER.code
+    fun currentRoleIsOwner(): Boolean {
+        val emp = _currentEmployee.value ?: return false
+        return emp.role == EmployeeRole.OWNER.code || emp.id == AbmsAuthSecurity.OWNER_ID
+    }
+
+    fun canEditCurrent(): Boolean {
+        val emp = _currentEmployee.value ?: return false
+        return currentRoleIsOwner() || emp.canEdit
+    }
+
+    fun canDeleteCurrent(): Boolean {
+        val emp = _currentEmployee.value ?: return false
+        return currentRoleIsOwner() || emp.canDelete
+    }
 
     fun canAccessScreen(screen: AppScreen): Boolean {
         val emp = _currentEmployee.value ?: return false
-        if (emp.role == EmployeeRole.OWNER.code) return true
+        if (currentRoleIsOwner()) return true
         return emp.allowedScreensCsv.split(",").any { it.trim() == screen.code }
     }
 
     fun canAccessReport(report: ReportType): Boolean {
         val emp = _currentEmployee.value ?: return false
-        if (emp.role == EmployeeRole.OWNER.code) return true
+        if (currentRoleIsOwner()) return true
         return emp.allowedReportsCsv.split(",").any { it.trim() == report.code }
     }
 
@@ -152,20 +204,25 @@ class AbmsViewModel(
     fun toggleLanguage() {
         val p = profile.value
         val next = if (p.language == AppLanguage.EN.code) AppLanguage.UR.code else AppLanguage.EN.code
-        updateProfile(p.copy(language = next))
+        saveProfileInternal(p.copy(language = next), auditLog = _currentEmployee.value != null)
     }
 
     fun toggleDarkMode() {
         val p = profile.value
-        updateProfile(p.copy(darkMode = !p.darkMode))
+        saveProfileInternal(p.copy(darkMode = !p.darkMode), auditLog = _currentEmployee.value != null)
     }
 
     fun setFontSize(size: AppFontSize) {
         val p = profile.value
-        updateProfile(p.copy(fontSize = size.code))
+        saveProfileInternal(p.copy(fontSize = size.code), auditLog = _currentEmployee.value != null)
     }
 
     fun updateProfile(updated: WorkspaceProfileEntity) {
+        if (!canEditCurrent()) return
+        saveProfileInternal(updated, auditLog = true)
+    }
+
+    private fun saveProfileInternal(updated: WorkspaceProfileEntity, auditLog: Boolean) {
         viewModelScope.launch {
             val stamped = updated.copy(updatedAtMillis = System.currentTimeMillis())
             dao.upsertProfile(stamped)
@@ -187,7 +244,9 @@ class AbmsViewModel(
                     "lastBackupAtMillis" to stamped.lastBackupAtMillis
                 )
             )
-            logAudit("UPDATE", "WORKSPACE", "profile", "Updated company profile / preferences")
+            if (auditLog) {
+                logAudit("UPDATE", "WORKSPACE", "profile", "Updated company profile / preferences")
+            }
         }
     }
 
@@ -197,6 +256,7 @@ class AbmsViewModel(
         name: String,
         overrideReason: String? = null
     ): ActionOutcome {
+        if (!canEditCurrent()) return ActionOutcome.Error("Edit permission denied by Owner")
         val clean = name.trim()
         if (clean.isBlank()) return ActionOutcome.Error("Name cannot be empty")
         val norm = clean.lowercase()
@@ -265,6 +325,7 @@ class AbmsViewModel(
         paidAmount: Double,
         remarks: String
     ): ActionOutcome {
+        if (!canEditCurrent()) return ActionOutcome.Error("Edit permission denied by Owner")
         if (qty <= 0.0) return ActionOutcome.Error("Quantity must be greater than 0")
         val empCode = _currentEmployee.value?.code ?: "ABMS-AHMER-4829"
         val candidateKey = listOf(category, subCategory, colour, size, shape, oneTp, unit, batchNo)
@@ -375,6 +436,7 @@ class AbmsViewModel(
         paidAmount: Double,
         remarks: String
     ): ActionOutcome {
+        if (!canEditCurrent()) return ActionOutcome.Error("Edit permission denied by Owner")
         if (addQty <= 0.0) return ActionOutcome.Error("Quantity must be greater than 0")
         val empCode = _currentEmployee.value?.code ?: "ABMS-AHMER-4829"
         val effectiveRate = if (rmbToPkrRate > 0.0) rmbToPkrRate else item.rmbToPkrRate
@@ -424,6 +486,145 @@ class AbmsViewModel(
         return ActionOutcome.Success("Added +$addQty to ${updated.skuId}", updated.id)
     }
 
+    suspend fun bulkImportPurchase(rows: List<PurchaseBulkRow>): Pair<Int, Int> {
+        if (!canEditCurrent()) return 0 to rows.size
+        val validRows = rows.filter {
+            it.error == null && it.sku.isNotBlank() && it.itemName.isNotBlank() &&
+                (it.qty ?: 0.0) > 0.0 && (it.purchasePrice ?: 0.0) > 0.0
+        }
+        val skippedCount = rows.size - validRows.size
+        if (validRows.isEmpty()) return 0 to skippedCount
+
+        val empCode = _currentEmployee.value?.code ?: "ABMS-AHMER-4829"
+        val recDate = AbmsDateUtils.todayIso()
+        val bySku = dao.getInventoryOnce()
+            .associateBy { it.skuId.trim().lowercase() }
+            .toMutableMap()
+
+        var importedCount = 0
+        for (row in validRows) {
+            val cleanSku = row.sku.trim().take(80)
+            val skuKey = cleanSku.lowercase()
+            val addQty = row.qty ?: 0.0
+            val buyPrice = row.purchasePrice ?: 0.0
+            val sellPrice = (row.salePrice ?: 0.0).coerceAtLeast(0.0)
+            val cleanVendor = row.vendorName.trim().take(120)
+            val cleanSize = row.size.trim().take(80)
+
+            val existing = bySku[skuKey]
+            if (existing != null) {
+                // Same SKU: never create a duplicate item; only add stock to existing SKU
+                val updated = existing.copy(
+                    openingQty = existing.openingQty + addQty,
+                    inHandQty = existing.inHandQty + addQty,
+                    size = existing.size.ifBlank { cleanSize },
+                    costPkr = buyPrice,
+                    pricePkr = if (sellPrice > 0.0) sellPrice else existing.pricePkr,
+                    supplierName = cleanVendor.ifBlank { existing.supplierName },
+                    recDate = recDate,
+                    updatedAtMillis = System.currentTimeMillis()
+                )
+                dao.upsertInventory(updated)
+                syncInventoryToCloud(updated)
+                bySku[skuKey] = updated
+            } else {
+                val safeId = cleanSku.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(120)
+                    .ifBlank { "SKU_${System.currentTimeMillis()}_$importedCount" }
+                val cleanName = row.itemName.trim().take(200)
+                val created = InventoryEntity(
+                    id = safeId,
+                    skuId = cleanSku,
+                    skuName = cleanName,
+                    category = "",
+                    subCategory = "",
+                    colour = "",
+                    size = cleanSize,
+                    shape = "",
+                    oneTp = "",
+                    unit = "Pcs",
+                    batchNo = "",
+                    centRmb = 0.0,
+                    pricePkr = sellPrice,
+                    ferigdAmount = 0.0,
+                    ferigdMode = "By Sea",
+                    rmbToPkrRate = 0.0,
+                    costPkr = buyPrice,
+                    openingQty = addQty,
+                    inHandQty = addQty,
+                    recDate = recDate,
+                    remarks = "",
+                    supplierName = cleanVendor,
+                    qrPayload = "ABMS|$cleanSku|$cleanName".take(500),
+                    createdByCode = empCode,
+                    updatedAtMillis = System.currentTimeMillis()
+                )
+                dao.upsertInventory(created)
+                syncInventoryToCloud(created)
+                bySku[skuKey] = created
+            }
+            importedCount++
+        }
+
+        logAudit(
+            actionType = "BULK_IMPORT_PURCHASE",
+            entityType = "INVENTORY",
+            entityId = "bulk_pur_${System.currentTimeMillis()}",
+            summary = "Purchase Excel imported $importedCount items ($skippedCount skipped)"
+        )
+        return importedCount to skippedCount
+    }
+
+    private fun normalizePhoneKey(phone: String): String {
+        val digits = phone.filter { it.isDigit() }
+        return if (digits.length >= 5) digits else phone.trim().lowercase()
+    }
+
+    suspend fun bulkImportParties(partyType: String, rows: List<PartyBulkRow>): Pair<Int, Int> {
+        if (!canEditCurrent()) return 0 to rows.size
+        val validRows = rows.filter { it.error == null && it.name.isNotBlank() && it.phone.isNotBlank() }
+        val skippedCount = rows.size - validRows.size
+        if (validRows.isEmpty()) return 0 to skippedCount
+
+        val byPhone = dao.getPartiesOnce()
+            .filter { it.partyType == partyType }
+            .associateBy { normalizePhoneKey(it.phone) }
+            .filterKeys { it.isNotBlank() }
+            .toMutableMap()
+
+        var importedCount = 0
+        for (row in validRows) {
+            val cleanName = row.name.trim().take(160)
+            val cleanPhone = row.phone.trim().take(40)
+            val phoneKey = normalizePhoneKey(cleanPhone)
+            val existing = byPhone[phoneKey]
+            val targetId = existing?.id ?: "PTY_${partyType.take(3)}_${System.currentTimeMillis()}_$importedCount"
+            val entity = PartyEntity(
+                id = targetId,
+                partyType = partyType,
+                name = cleanName,
+                phone = cleanPhone,
+                city = row.city.trim().take(120),
+                address = row.address.trim().take(240),
+                email = existing?.email ?: "",
+                openingBalance = row.openingBalance ?: (existing?.openingBalance ?: 0.0),
+                notes = row.notes.trim().take(400),
+                updatedAtMillis = System.currentTimeMillis()
+            )
+            dao.upsertParty(entity)
+            syncPartyToCloud(entity)
+            byPhone[phoneKey] = entity
+            importedCount++
+        }
+
+        logAudit(
+            actionType = "BULK_IMPORT_$partyType",
+            entityType = "PARTY",
+            entityId = "bulk_pty_${System.currentTimeMillis()}",
+            summary = "$partyType Excel imported/updated $importedCount rows ($skippedCount skipped)"
+        )
+        return importedCount to skippedCount
+    }
+
     // Requirement 3 & 12: Sale checkout + Invoice No duplicate block
     suspend fun checkoutSale(
         invoiceNo: String,
@@ -437,6 +638,7 @@ class AbmsViewModel(
         remarks: String,
         overrideReason: String? = null
     ): ActionOutcome {
+        if (!canEditCurrent()) return ActionOutcome.Error("Edit permission denied by Owner")
         if (cart.isEmpty()) return ActionOutcome.Error("Cart is empty")
         val cleanInv = invoiceNo.trim()
         if (cleanInv.isBlank()) return ActionOutcome.Error("Invoice No is required")
@@ -509,6 +711,7 @@ class AbmsViewModel(
         paymentMethod: PaymentMethod,
         remarks: String
     ): ActionOutcome {
+        if (!canEditCurrent()) return ActionOutcome.Error("Edit permission denied by Owner")
         if (returnQty <= 0.0) return ActionOutcome.Error("Return Qty must be > 0")
         val inv = dao.getInventoryById(itemId) ?: return ActionOutcome.Error("SKU not found")
         val updatedInv = inv.copy(
@@ -564,6 +767,7 @@ class AbmsViewModel(
     }
 
     fun toggleDispatchStatus(tx: TransactionEntity) {
+        if (!canEditCurrent()) return
         viewModelScope.launch {
             val updated = tx.copy(dispatched = !tx.dispatched, updatedAtMillis = System.currentTimeMillis())
             dao.upsertTransaction(updated)
@@ -581,6 +785,7 @@ class AbmsViewModel(
         paidAmount: Double,
         remarks: String
     ): ActionOutcome {
+        if (!canEditCurrent()) return ActionOutcome.Error("Edit permission denied by Owner")
         if (amount <= 0.0) return ActionOutcome.Error("Amount must be > 0")
         val empCode = _currentEmployee.value?.code ?: "ABMS-AHMER-4829"
         val id = "${txType.code}_${System.currentTimeMillis()}"
@@ -622,6 +827,7 @@ class AbmsViewModel(
         partyItems: List<ShipmentPartyItem>,
         overrideReason: String? = null
     ): ActionOutcome {
+        if (!canEditCurrent()) return ActionOutcome.Error("Edit permission denied by Owner")
         if (supplierName.isBlank()) return ActionOutcome.Error("Supplier is required")
         val dupKey = "${shipmentDate.trim().lowercase()}|${supplierName.trim().lowercase()}|$boxes|${"%.3f".format(weightKg)}"
         val existing = dao.getShipmentsOnce().firstOrNull { it.duplicateKey() == dupKey }
@@ -674,6 +880,7 @@ class AbmsViewModel(
         note: String,
         newPartyItems: List<ShipmentPartyItem>? = null
     ): ActionOutcome {
+        if (!canEditCurrent()) return ActionOutcome.Error("Edit permission denied by Owner")
         if (payAmount <= 0.0 && newPartyItems == null) return ActionOutcome.Error("Enter valid amount")
         val existingPayments = AbmsJsonMapper.parseShipmentPayments(shipment.paymentsJson).toMutableList()
         var newPaid = shipment.paidAmount
@@ -712,35 +919,84 @@ class AbmsViewModel(
 
     // Requirement 14: Customer / Vendor Directory
     suspend fun saveParty(party: PartyEntity): ActionOutcome {
+        if (!canEditCurrent()) return ActionOutcome.Error("Edit permission denied by Owner")
         if (party.name.isBlank()) return ActionOutcome.Error("Name is required")
-        val id = party.id.ifBlank { "PTY_${System.currentTimeMillis()}" }
+        val phoneKey = if (party.phone.isNotBlank()) normalizePhoneKey(party.phone) else ""
+        val existingByPhone = if (party.id.isBlank() && phoneKey.isNotBlank()) {
+            dao.getPartiesOnce().firstOrNull {
+                it.partyType == party.partyType && normalizePhoneKey(it.phone) == phoneKey
+            }
+        } else null
+        val id = party.id.ifBlank { existingByPhone?.id ?: "PTY_${System.currentTimeMillis()}" }
         val finalParty = party.copy(id = id, updatedAtMillis = System.currentTimeMillis())
         dao.upsertParty(finalParty)
+        syncPartyToCloud(finalParty)
+        logAudit("SAVE_PARTY", "PARTY", id, "${finalParty.partyType}: ${finalParty.name}")
+        return ActionOutcome.Success("Saved ${finalParty.name}")
+    }
+
+    private suspend fun syncPartyToCloud(finalParty: PartyEntity) {
         syncManager.enqueueAndSync(
             collection = "parties",
-            docId = id,
+            docId = finalParty.id,
             operation = "UPSERT",
             payload = mapOf(
                 "partyType" to finalParty.partyType,
                 "name" to finalParty.name,
                 "phone" to finalParty.phone,
+                "city" to finalParty.city,
                 "address" to finalParty.address,
                 "email" to finalParty.email,
-                "openingBalance" to finalParty.openingBalance
+                "openingBalance" to finalParty.openingBalance,
+                "notes" to finalParty.notes
             )
         )
-        logAudit("SAVE_PARTY", "PARTY", id, "${finalParty.partyType}: ${finalParty.name}")
-        return ActionOutcome.Success("Saved ${finalParty.name}")
     }
 
     // Requirement 7C: Role Assign & Employee Management
     suspend fun saveEmployee(emp: EmployeeEntity): ActionOutcome {
         if (!currentRoleIsOwner()) return ActionOutcome.Error("Only Owner can manage Role Assign")
-        if (emp.code.isBlank() || emp.name.isBlank() || emp.pinHash.length < 4) {
-            return ActionOutcome.Error("Code, Name, and 4+ digit PIN required")
+        if (emp.id == AbmsAuthSecurity.OWNER_ID) {
+            val lockedOwner = EmployeeEntity(
+                id = AbmsAuthSecurity.OWNER_ID,
+                code = AbmsAuthSecurity.OWNER_CODE,
+                name = AbmsAuthSecurity.OWNER_NAME,
+                pinHash = AbmsAuthSecurity.OWNER_PASSWORD_SHA256,
+                role = EmployeeRole.OWNER.code,
+                canEdit = true,
+                canDelete = true,
+                canChat = true,
+                fingerprintEnabled = false,
+                allowedScreensCsv = AppScreen.entries.joinToString(",") { it.code },
+                allowedReportsCsv = ReportType.entries.joinToString(",") { it.code },
+                updatedAtMillis = System.currentTimeMillis()
+            )
+            dao.upsertEmployee(lockedOwner)
+            return ActionOutcome.Success("Owner permissions locked to full access")
         }
-        val id = emp.id.ifBlank { "emp_${emp.code.trim().lowercase().replace(Regex("[^a-z0-9]+"), "_")}" }
-        val finalEmp = emp.copy(id = id, updatedAtMillis = System.currentTimeMillis())
+        val cleanCode = emp.code.trim()
+        val cleanName = emp.name.trim()
+        if (cleanCode.isBlank() || cleanName.isBlank()) {
+            return ActionOutcome.Error("Code/Email and Name are required")
+        }
+        val existing = if (emp.id.isNotBlank()) dao.getEmployeesOnce().firstOrNull { it.id == emp.id } else null
+        val rawPass = emp.pinHash.trim()
+        val resolvedPinHash = when {
+            rawPass.isBlank() && existing != null -> existing.pinHash
+            rawPass.length < 4 -> return ActionOutcome.Error("Password / PIN must be at least 4 characters")
+            rawPass == existing?.pinHash -> rawPass
+            else -> AbmsAuthSecurity.sha256Hex(rawPass)
+        }
+        val id = emp.id.ifBlank { "emp_${cleanCode.lowercase().replace(Regex("[^a-z0-9]+"), "_")}" }
+        val finalEmp = emp.copy(
+            id = id,
+            code = cleanCode,
+            name = cleanName,
+            pinHash = resolvedPinHash,
+            role = EmployeeRole.STAFF.code,
+            fingerprintEnabled = false,
+            updatedAtMillis = System.currentTimeMillis()
+        )
         dao.upsertEmployee(finalEmp)
         syncManager.enqueueAndSync(
             collection = "employees",
@@ -765,7 +1021,7 @@ class AbmsViewModel(
 
     // Dashboard Important Kaam
     fun addImportantTask(title: String, note: String = "") {
-        if (title.isBlank()) return
+        if (!canEditCurrent() || title.isBlank()) return
         viewModelScope.launch {
             val empCode = _currentEmployee.value?.code ?: "ABMS-AHMER-4829"
             val id = "TSK_${System.currentTimeMillis()}"
@@ -792,6 +1048,7 @@ class AbmsViewModel(
     }
 
     fun toggleImportantTask(task: ImportantTaskEntity) {
+        if (!canEditCurrent()) return
         viewModelScope.launch {
             val updated = task.copy(done = !task.done, updatedAtMillis = System.currentTimeMillis())
             dao.upsertImportantTask(updated)
@@ -880,6 +1137,56 @@ class AbmsViewModel(
         DailyBackupWorker.restoreBackup(dao, snapshot)
         logAudit("RESTORE", "BACKUP", snapshot.id, "Restored backup ${snapshot.backupDateKey}")
         return ActionOutcome.Success("Restored backup ${snapshot.backupDateKey}")
+    }
+
+    suspend fun deleteInventoryItem(id: String): ActionOutcome {
+        if (!canDeleteCurrent()) return ActionOutcome.Error("Delete permission denied by Owner")
+        dao.deleteInventory(id)
+        syncManager.enqueueAndSync("inventory", id, "DELETE", emptyMap())
+        logAudit("DELETE", "INVENTORY", id, "Deleted inventory SKU $id")
+        return ActionOutcome.Success("Item deleted")
+    }
+
+    suspend fun deleteShipment(id: String): ActionOutcome {
+        if (!canDeleteCurrent()) return ActionOutcome.Error("Delete permission denied by Owner")
+        dao.deleteShipment(id)
+        syncManager.enqueueAndSync("shipments", id, "DELETE", emptyMap())
+        logAudit("DELETE", "SHIPMENT", id, "Deleted shipment $id")
+        return ActionOutcome.Success("Shipment deleted")
+    }
+
+    suspend fun deleteTransaction(id: String): ActionOutcome {
+        if (!canDeleteCurrent()) return ActionOutcome.Error("Delete permission denied by Owner")
+        dao.deleteTransaction(id)
+        syncManager.enqueueAndSync("transactions", id, "DELETE", emptyMap())
+        logAudit("DELETE", "TRANSACTION", id, "Deleted transaction $id")
+        return ActionOutcome.Success("Transaction deleted")
+    }
+
+    fun deleteImportantTask(id: String) {
+        if (!canDeleteCurrent()) return
+        viewModelScope.launch {
+            dao.deleteImportantTask(id)
+            syncManager.enqueueAndSync("important_tasks", id, "DELETE", emptyMap())
+            logAudit("DELETE", "IMPORTANT_TASK", id, "Deleted task $id")
+        }
+    }
+
+    suspend fun deleteParty(id: String): ActionOutcome {
+        if (!canDeleteCurrent()) return ActionOutcome.Error("Delete permission denied by Owner")
+        dao.deleteParty(id)
+        syncManager.enqueueAndSync("parties", id, "DELETE", emptyMap())
+        logAudit("DELETE", "PARTY", id, "Deleted party $id")
+        return ActionOutcome.Success("Party deleted")
+    }
+
+    suspend fun deleteEmployee(id: String): ActionOutcome {
+        if (!currentRoleIsOwner()) return ActionOutcome.Error("Only Owner can remove staff")
+        if (id == AbmsAuthSecurity.OWNER_ID) return ActionOutcome.Error("Owner account cannot be deleted")
+        dao.deleteEmployee(id)
+        syncManager.enqueueAndSync("employees", id, "DELETE", emptyMap())
+        logAudit("DELETE", "EMPLOYEE", id, "Removed staff $id")
+        return ActionOutcome.Success("Employee removed")
     }
 
     private suspend fun syncInventoryToCloud(item: InventoryEntity) {

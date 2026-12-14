@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,16 +27,16 @@ import androidx.compose.ui.unit.dp
 import com.example.model.AbmsStrings
 import com.example.model.AppLanguage
 import com.example.model.ManualGuideSection
+import com.example.ui.components.AbmsCard
 import com.example.ui.components.AbmsLogoImage
+import com.example.ui.components.AbmsSectionHeading
+import com.example.ui.theme.AbmsBlackText
+import com.example.ui.theme.AbmsDarkBorder
 import com.example.ui.theme.AbmsGold
 import com.example.ui.theme.AbmsNavy
-import com.example.ui.theme.AbmsNavyElevated
+import com.example.ui.theme.AbmsNavySurface
 import kotlinx.coroutines.delay
 
-/**
- * Requirement 24: User Manual accessible WITHOUT Login/PIN, searchable ("Sale kaise karein"),
- * Urdu/English switch, interactive animated video-style walkthrough + visual diagram + text for all 12 screens.
- */
 @Composable
 fun UserManualScreen(
     lang: AppLanguage,
@@ -69,7 +70,7 @@ fun UserManualScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(AbmsNavy)
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -95,83 +96,99 @@ fun UserManualScreen(
             )
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(4.dp))
-                    .border(1.dp, AbmsGold, RoundedCornerShape(4.dp))
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(AbmsGold)
                     .clickable(onClick = onToggleLanguage)
                     .padding(horizontal = 10.dp, vertical = 6.dp)
                     .testTag("manual_language_toggle")
             ) {
                 Text(
                     text = if (lang == AppLanguage.EN) "اردو" else "EN",
-                    color = AbmsGold,
+                    color = AbmsBlackText,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold
                 )
             }
         }
-        HorizontalDivider(color = AbmsGold)
+        HorizontalDivider(color = AbmsGold.copy(alpha = 0.5f))
 
-        // Searchable Bar (e.g. "Sale kaise karein")
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            label = {
-                Text(
-                    AbmsStrings.t(
-                        lang,
-                        "Search guide (e.g. 'Sale kaise karein', 'QR', 'Backup')",
-                        "گائیڈ تلاش کریں (مثلاً Sale kaise karein)"
-                    )
-                )
-            },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            singleLine = true,
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(10.dp)
-                .testTag("manual_search_input")
-        )
-
-        LazyColumn(modifier = Modifier.weight(1f)) {
-            if (filteredSections.isEmpty()) {
-                item {
-                    Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                        Text(AbmsStrings.t(lang, "No matching manual topic found.", "کوئی متعلقہ موضوع نہیں ملا۔"))
-                    }
-                }
-            } else {
-                items(filteredSections, key = { it.id }) { section ->
-                    val expanded = selectedSectionId == section.id || filteredSections.size == 1
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    selectedSectionId = if (selectedSectionId == section.id) null else section.id
-                                }
-                                .background(
-                                    if (expanded) MaterialTheme.colorScheme.surfaceVariant
-                                    else MaterialTheme.colorScheme.surface
-                                )
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (lang == AppLanguage.UR) section.titleUr else section.titleEn,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (expanded) AbmsGold else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
+                .weight(1f)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            AbmsCard {
+                AbmsSectionHeading(AbmsStrings.t(lang, "SEARCH USER GUIDE", "یوزر گائیڈ تلاش کریں"))
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    label = {
+                        Text(
+                            AbmsStrings.t(
+                                lang,
+                                "Search guide (e.g. 'Sale kaise karein', 'QR', 'Backup')",
+                                "گائیڈ تلاش کریں (مثلاً Sale kaise karein)"
                             )
+                        )
+                    },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = AbmsGold) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("manual_search_input")
+                )
+            }
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (filteredSections.isEmpty()) {
+                    item {
+                        AbmsCard {
                             Text(
-                                text = if (expanded) "▼" else "▶",
-                                color = AbmsGold
+                                AbmsStrings.t(lang, "No matching manual topic found.", "کوئی متعلقہ موضوع نہیں ملا۔"),
+                                color = Color(0xFFCBD5E1)
                             )
                         }
-                        HorizontalDivider(thickness = 0.8.dp, color = MaterialTheme.colorScheme.outline)
-
-                        if (expanded) {
-                            ManualSectionDetail(section = section, lang = lang)
+                    }
+                } else {
+                    items(filteredSections, key = { it.id }) { section ->
+                        val expanded = selectedSectionId == section.id || filteredSections.size == 1
+                        Card(
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = AbmsNavySurface),
+                            border = BorderStroke(1.dp, if (expanded) AbmsGold else AbmsDarkBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            selectedSectionId = if (selectedSectionId == section.id) null else section.id
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (lang == AppLanguage.UR) section.titleUr else section.titleEn,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AbmsGold,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = if (expanded) "▼" else "▶",
+                                        color = AbmsGold
+                                    )
+                                }
+                                if (expanded) {
+                                    HorizontalDivider(thickness = 0.8.dp, color = AbmsDarkBorder)
+                                    ManualSectionDetail(section = section, lang = lang)
+                                }
+                            }
                         }
                     }
                 }
@@ -199,18 +216,17 @@ private fun ManualSectionDetail(section: ManualGuideSection, lang: AppLanguage) 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(summary, style = MaterialTheme.typography.bodyMedium)
+        Text(summary, style = MaterialTheme.typography.bodyMedium, color = Color.White)
 
         // Interactive Video-Style Animated Walkthrough + Visual Picture Diagram
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(AbmsNavy)
-                .border(1.dp, AbmsGold)
+                .background(AbmsNavy, RoundedCornerShape(8.dp))
+                .border(1.dp, AbmsGold.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -240,7 +256,6 @@ private fun ManualSectionDetail(section: ManualGuideSection, lang: AppLanguage) 
                 }
             }
 
-            // Visual Flow Picture Strip (4 nodes highlighting the live active step)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -249,15 +264,15 @@ private fun ManualSectionDetail(section: ManualGuideSection, lang: AppLanguage) 
                 nodes.forEachIndexed { idx, nodeLabel ->
                     val isActive = idx == (activeStepIndex % nodes.size.coerceAtLeast(1))
                     val boxColor by animateColorAsState(
-                        if (isActive) AbmsGold else AbmsNavyElevated,
+                        if (isActive) AbmsGold else AbmsNavySurface,
                         label = "nodeColor"
                     )
-                    val txtColor = if (isActive) AbmsNavy else Color.White
+                    val txtColor = if (isActive) AbmsBlackText else Color.White
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .background(boxColor)
-                            .border(1.dp, AbmsGold.copy(alpha = 0.6f))
+                            .background(boxColor, RoundedCornerShape(6.dp))
+                            .border(1.dp, AbmsGold.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
                             .clickable { activeStepIndex = idx.coerceAtMost(steps.lastIndex.coerceAtLeast(0)) }
                             .padding(vertical = 8.dp, horizontal = 4.dp),
                         contentAlignment = Alignment.Center
@@ -282,7 +297,6 @@ private fun ManualSectionDetail(section: ManualGuideSection, lang: AppLanguage) 
             }
         }
 
-        // Complete Step-by-Step Text
         steps.forEachIndexed { idx, stepText ->
             Row(
                 modifier = Modifier
@@ -298,10 +312,10 @@ private fun ManualSectionDetail(section: ManualGuideSection, lang: AppLanguage) 
                 )
                 Text(
                     text = stepText,
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFCBD5E1)
                 )
             }
         }
-        HorizontalDivider(color = AbmsGold.copy(alpha = 0.4f))
     }
 }

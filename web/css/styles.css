@@ -1,0 +1,672 @@
+:root {
+  --navy: #0A1628;
+  --navy-deep: #07101F;
+  --card: #13233F;
+  --card-elevated: #1A2E52;
+  --gold: #D4AF37;
+  --gold-soft: #F3E5AB;
+  --gold-muted: #B38E24;
+  --alert-red: #DC2626;
+  --alert-red-card: #8B1A1A;
+  --alert-red-border: #EF4444;
+  --success-green: #22C55E;
+  --warning-amber: #F59E0B;
+
+  --bg: var(--navy);
+  --surface: var(--card);
+  --surface-alt: var(--card-elevated);
+  --text: #F8FAFC;
+  --text-muted: #CBD5E1;
+  --border: #253D66;
+  --primary: var(--gold);
+  --primary-fg: var(--navy-deep);
+  --row-alert-bg: rgba(139, 26, 26, 0.55);
+
+  --fs-base: 14px;
+  --fs-sm: 12px;
+  --fs-lg: 17px;
+  --radius: 12px;
+}
+
+html[data-font="SMALL"] {
+  --fs-base: 12px;
+  --fs-sm: 10.5px;
+  --fs-lg: 15px;
+}
+
+html[data-font="MEDIUM"] {
+  --fs-base: 14px;
+  --fs-sm: 12px;
+  --fs-lg: 17px;
+}
+
+html[data-font="LARGE"] {
+  --fs-base: 16.5px;
+  --fs-sm: 14px;
+  --fs-lg: 20px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  font-size: var(--fs-base);
+  line-height: 1.45;
+}
+
+.mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Shell & Navigation */
+.abms-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.abms-topbar {
+  background: var(--navy);
+  color: var(--gold);
+  border-bottom: 1px solid rgba(212, 175, 55, 0.45);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+.abms-logo-circle {
+  border-radius: 9999px;
+  border: 2px solid var(--gold);
+  object-fit: cover;
+  display: block;
+  flex-shrink: 0;
+}
+
+.abms-topbar-title {
+  font-weight: 700;
+  font-size: var(--fs-lg);
+  color: var(--gold);
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.abms-badge {
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  cursor: pointer;
+  background: rgba(19, 35, 63, 0.75);
+  white-space: nowrap;
+}
+
+.abms-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  background: var(--card-elevated);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--fs-base);
+  font-weight: 600;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.abms-btn:hover {
+  border-color: var(--gold);
+}
+
+.abms-btn:active {
+  transform: scale(0.98);
+}
+
+.abms-btn-primary {
+  background: var(--navy);
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
+.abms-btn-gold {
+  background: var(--gold);
+  color: var(--navy-deep);
+  border-color: var(--gold);
+  font-weight: 700;
+}
+
+.abms-btn-danger {
+  background: var(--alert-red);
+  color: #FFFFFF;
+  border-color: var(--alert-red);
+}
+
+.abms-btn-sm {
+  min-height: 34px;
+  padding: 5px 11px;
+  font-size: var(--fs-sm);
+}
+
+.abms-navstrip {
+  display: flex;
+  overflow-x: auto;
+  gap: 6px;
+  padding: 8px 14px;
+  background: var(--navy-deep);
+  border-bottom: 1px solid rgba(212, 175, 55, 0.3);
+}
+
+.abms-navtab {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-muted);
+  padding: 8px 14px;
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.abms-navtab.active {
+  color: var(--navy-deep);
+  border-color: var(--gold);
+  background: var(--gold);
+  font-weight: 700;
+}
+
+.abms-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  max-width: 1280px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+/* Card System (#13233F on #0A1628 with Gold #D4AF37 headings) */
+.abms-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+.abms-welcome-card {
+  background: var(--card);
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+}
+
+.abms-welcome-title {
+  color: var(--gold);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.abms-welcome-sub {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  margin-top: 2px;
+}
+
+.abms-section-strip {
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  padding: 6px 4px 2px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.35);
+}
+
+/* Dashboard KPI Cards Grid */
+.abms-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 12px;
+}
+
+.abms-kpi-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  min-height: 98px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.abms-kpi-card:hover {
+  border-color: var(--gold);
+  transform: translateY(-1px);
+}
+
+.abms-kpi-card.kpi-red {
+  background: linear-gradient(135deg, #991B1B 0%, #7F1D1D 100%);
+  border: 1.5px solid var(--alert-red-border);
+  color: #FFFFFF;
+}
+
+.abms-kpi-card.kpi-red:hover {
+  border-color: #FCA5A5;
+}
+
+.abms-kpi-card.kpi-red .abms-kpi-label {
+  color: #FEE2E2;
+}
+
+.abms-kpi-card.kpi-red .abms-kpi-val {
+  color: #FFFFFF;
+}
+
+.abms-kpi-card.kpi-alert-border {
+  border: 1.5px solid var(--alert-red-border);
+  background: linear-gradient(135deg, #2A1624 0%, var(--card) 100%);
+}
+
+.abms-kpi-label {
+  color: var(--gold);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+.abms-kpi-val {
+  color: var(--text);
+  font-size: 21px;
+  font-weight: 700;
+}
+
+/* Dashboard Quick Flows Card Grid */
+.abms-flow-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 12px;
+}
+
+.abms-flow-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  min-height: 82px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.abms-flow-card:hover {
+  border-color: var(--gold);
+  transform: translateY(-1px);
+}
+
+.abms-flow-title {
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 14.5px;
+}
+
+.abms-flow-sub {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Card-style rows for Directory, Daily Closing, Settings, Tasks, Modals */
+.abms-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  width: 100%;
+}
+
+.abms-row.clickable {
+  cursor: pointer;
+}
+
+.abms-row.clickable:hover {
+  border-color: var(--gold);
+  background: var(--card-elevated);
+}
+
+.abms-row.alert {
+  background: var(--row-alert-bg);
+  border-color: var(--alert-red-border);
+  color: #FECACA;
+}
+
+.abms-row-label {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.abms-row-val {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Form bars & inputs as Cards */
+.abms-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.abms-field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 10px;
+  padding: 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.abms-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.abms-field label {
+  font-size: var(--fs-sm);
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.abms-input, .abms-select {
+  min-height: 40px;
+  padding: 7px 10px;
+  background: var(--navy);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: var(--fs-base);
+  width: 100%;
+}
+
+.abms-input:focus, .abms-select:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+
+.abms-input[readonly] {
+  opacity: 0.78;
+  background: var(--card-elevated);
+}
+
+/* Tables inside Dark Card Containers */
+.abms-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.abms-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.abms-table th {
+  background: var(--navy-deep);
+  color: var(--gold);
+  font-weight: 700;
+  text-align: start;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.65);
+  border-inline-end: 1px solid rgba(255, 255, 255, 0.06);
+  white-space: nowrap;
+}
+
+.abms-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  border-inline-end: 1px solid rgba(255, 255, 255, 0.05);
+  background: var(--card);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.abms-table tr.clickable:hover td {
+  background: var(--card-elevated);
+  cursor: pointer;
+}
+
+.abms-table tr.alert td {
+  background: rgba(139, 26, 26, 0.6);
+  color: #FEE2E2;
+}
+
+/* Login Screen */
+.abms-login-wrap {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--bg);
+}
+
+.abms-login-box {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  background: var(--card);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  border-radius: 16px;
+  padding: 22px 20px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* Modal */
+.abms-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 10, 22, 0.8);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.abms-modal {
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--gold);
+  border-radius: 14px;
+  width: 100%;
+  max-width: 680px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+.abms-modal-head {
+  background: var(--navy);
+  color: var(--gold);
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+}
+
+.abms-modal-body {
+  padding: 14px 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.abms-modal-foot {
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Toast */
+.abms-toast {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--card);
+  color: var(--gold);
+  border: 1px solid var(--gold);
+  padding: 9px 18px;
+  font-weight: 600;
+  z-index: 200;
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+/* User Manual Walkthrough Strip */
+.abms-diagram-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+  background: var(--navy);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.abms-diagram-node {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: #CBD5E1;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.abms-diagram-node.active {
+  border-color: var(--gold);
+  background: rgba(212, 175, 55, 0.22);
+  color: var(--gold);
+}
+
+/* Chat */
+.abms-chat-layout {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  min-height: 520px;
+  gap: 12px;
+}
+
+@media (max-width: 720px) {
+  .abms-chat-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.abms-chat-rooms {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.abms-chat-messages {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 520px;
+}
+
+.abms-chat-scroll {
+  flex: 1;
+  overflow-y: auto;
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Print Styles for QR Sticker & Branded PDFs */
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #0A1628 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

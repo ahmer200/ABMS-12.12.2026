@@ -9,6 +9,7 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,12 +48,69 @@ import com.example.model.AbmsStrings
 import com.example.model.AppLanguage
 import com.example.model.SyncStatus
 import com.example.ui.theme.AbmsAlertRed
+import com.example.ui.theme.AbmsBlackText
+import com.example.ui.theme.AbmsDarkBorder
 import com.example.ui.theme.AbmsGold
 import com.example.ui.theme.AbmsNavy
+import com.example.ui.theme.AbmsNavySurface
 import com.example.ui.theme.AbmsSuccessGreen
 import com.example.ui.theme.AbmsWarningAmber
 import java.io.File
 import java.util.concurrent.Executors
+
+@Composable
+fun AbmsCard(
+    modifier: Modifier = Modifier,
+    containerColor: Color = AbmsNavySurface,
+    borderColor: Color = AbmsDarkBorder,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            content = content
+        )
+    }
+}
+
+@Composable
+fun AbmsSectionHeading(
+    text: String,
+    modifier: Modifier = Modifier
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = AbmsGold,
+        fontWeight = FontWeight.Bold,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun abmsGoldButtonColors(): ButtonColors = ButtonDefaults.buttonColors(
+    containerColor = AbmsGold,
+    contentColor = AbmsBlackText,
+    disabledContainerColor = AbmsGold.copy(alpha = 0.35f),
+    disabledContentColor = AbmsBlackText.copy(alpha = 0.6f)
+)
+
+@Composable
+fun abmsFilterChipColors(): SelectableChipColors = FilterChipDefaults.filterChipColors(
+    containerColor = AbmsNavy,
+    labelColor = Color(0xFFCBD5E1),
+    selectedContainerColor = AbmsGold,
+    selectedLabelColor = AbmsBlackText,
+    selectedLeadingIconColor = AbmsBlackText
+)
 
 /**
  * Exact ABMS combined logo (no separate ABMS text on top).
@@ -182,48 +240,56 @@ fun AbmsTopBar(
 }
 
 /**
- * Single-Line Flat List Row (NO CARDS).
+ * Card-styled Single-Line Row (#13233F surface on #0A1628 background).
  */
 @Composable
 fun SingleLineListRow(
     leadingLabel: String,
     valueText: String,
     accentColor: Color = MaterialTheme.colorScheme.onSurface,
-    rowBackground: Color = MaterialTheme.colorScheme.surface,
+    rowBackground: Color = AbmsNavySurface,
     onClick: (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null
 ) {
-    Row(
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = rowBackground,
+        border = BorderStroke(1.dp, AbmsDarkBorder),
         modifier = Modifier
             .fillMaxWidth()
-            .background(rowBackground)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(10.dp))
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
-            .defaultMinSize(minHeight = 48.dp)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = leadingLabel,
-            style = MaterialTheme.typography.bodyMedium,
-            color = accentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = valueText,
-            style = MaterialTheme.typography.labelMedium,
-            color = accentColor,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1
-        )
-        if (trailingIcon != null) {
-            Spacer(Modifier.width(6.dp))
-            trailingIcon()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = leadingLabel,
+                style = MaterialTheme.typography.bodyMedium,
+                color = accentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = valueText,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (accentColor == MaterialTheme.colorScheme.onSurface) AbmsGold else accentColor,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+            if (trailingIcon != null) {
+                Spacer(Modifier.width(8.dp))
+                trailingIcon()
+            }
         }
     }
-    HorizontalDivider(thickness = 0.8.dp, color = MaterialTheme.colorScheme.outline)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -282,7 +348,10 @@ fun OwnerOverrideDialog(
     var reason by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title, fontWeight = FontWeight.Bold) },
+        containerColor = AbmsNavySurface,
+        titleContentColor = AbmsGold,
+        textContentColor = Color.White,
+        title = { Text(title, fontWeight = FontWeight.Bold, color = AbmsGold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(message)
@@ -311,20 +380,21 @@ fun OwnerOverrideDialog(
             if (isOwner) {
                 Button(
                     onClick = { if (reason.isNotBlank()) onOwnerOverride(reason.trim()) },
-                    enabled = reason.isNotBlank()
+                    enabled = reason.isNotBlank(),
+                    colors = abmsGoldButtonColors()
                 ) {
-                    Text(AbmsStrings.t(lang, "Override & Save", "اوور رائیڈ کریں"))
+                    Text(AbmsStrings.t(lang, "Override & Save", "اوور رائیڈ کریں"), fontWeight = FontWeight.Bold)
                 }
             } else {
-                TextButton(onClick = onDismiss) {
-                    Text(AbmsStrings.t(lang, "OK", "ٹھیک ہے"))
+                Button(onClick = onDismiss, colors = abmsGoldButtonColors()) {
+                    Text(AbmsStrings.t(lang, "OK", "ٹھیک ہے"), fontWeight = FontWeight.Bold)
                 }
             }
         },
         dismissButton = {
             if (isOwner) {
                 TextButton(onClick = onDismiss) {
-                    Text(AbmsStrings.t(lang, "Close", "بند کریں"))
+                    Text(AbmsStrings.t(lang, "Close", "بند کریں"), color = AbmsGold)
                 }
             }
         }
@@ -360,7 +430,10 @@ fun QrScannerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(AbmsStrings.t(lang, "QR Scanner", "کیو آر اسکینر")) },
+        containerColor = AbmsNavySurface,
+        titleContentColor = AbmsGold,
+        textContentColor = Color.White,
+        title = { Text(AbmsStrings.t(lang, "QR Scanner", "کیو آر اسکینر"), color = AbmsGold, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (hasCameraPermission) {
@@ -428,14 +501,15 @@ fun QrScannerDialog(
         confirmButton = {
             Button(
                 onClick = { if (manualCode.isNotBlank()) onCodeScanned(manualCode.trim()) },
-                enabled = manualCode.isNotBlank()
+                enabled = manualCode.isNotBlank(),
+                colors = abmsGoldButtonColors()
             ) {
-                Text(AbmsStrings.t(lang, "Find Item", "آئٹم تلاش کریں"))
+                Text(AbmsStrings.t(lang, "Find Item", "آئٹم تلاش کریں"), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(AbmsStrings.t(lang, "Close", "بند کریں"))
+                Text(AbmsStrings.t(lang, "Close", "بند کریں"), color = AbmsGold)
             }
         }
     )
@@ -462,7 +536,10 @@ fun SendDocumentDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title, fontWeight = FontWeight.Bold) },
+        containerColor = AbmsNavySurface,
+        titleContentColor = AbmsGold,
+        textContentColor = Color.White,
+        title = { Text(title, fontWeight = FontWeight.Bold, color = AbmsGold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("$recipientName • $recipientPhone", style = MaterialTheme.typography.bodyMedium)
@@ -477,45 +554,49 @@ fun SendDocumentDialog(
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
-                HorizontalDivider()
+                HorizontalDivider(color = AbmsDarkBorder)
                 SingleLineListRow(
                     leadingLabel = AbmsStrings.t(lang, "WhatsApp to Customer", "واٹس ایپ پر بھیجیں"),
                     valueText = recipientPhone.ifBlank { "Open" },
+                    rowBackground = AbmsNavy,
                     onClick = {
                         PdfAndCsvExporter.sendViaWhatsApp(context, recipientPhone, summaryText, generatedPdf)
                     },
-                    trailingIcon = { Icon(Icons.Default.Share, contentDescription = "WhatsApp") }
+                    trailingIcon = { Icon(Icons.Default.Share, contentDescription = "WhatsApp", tint = AbmsGold) }
                 )
                 SingleLineListRow(
                     leadingLabel = AbmsStrings.t(lang, "Email with PDF", "ای میل مع پی ڈی ایف"),
                     valueText = recipientEmail.ifBlank { "Email" },
+                    rowBackground = AbmsNavy,
                     onClick = {
                         PdfAndCsvExporter.sendViaEmail(context, recipientEmail, title, summaryText, generatedPdf)
                     },
-                    trailingIcon = { Icon(Icons.Default.Email, contentDescription = "Email") }
+                    trailingIcon = { Icon(Icons.Default.Email, contentDescription = "Email", tint = AbmsGold) }
                 )
                 SingleLineListRow(
                     leadingLabel = AbmsStrings.t(lang, "Send in ABMS Chat", "ABMS چیٹ میں بھیجیں"),
                     valueText = "Chat",
+                    rowBackground = AbmsNavy,
                     onClick = {
                         onSendToAbmsChat(generatedPdf)
                         onDismiss()
                     },
-                    trailingIcon = { Icon(Icons.Default.Chat, contentDescription = "Chat") }
+                    trailingIcon = { Icon(Icons.Default.Chat, contentDescription = "Chat", tint = AbmsGold) }
                 )
                 SingleLineListRow(
                     leadingLabel = AbmsStrings.t(lang, "PDF Download / Print", "پی ڈی ایف ڈاؤن لوڈ / پرنٹ"),
                     valueText = generatedPdf.name.take(14),
+                    rowBackground = AbmsNavy,
                     onClick = {
                         PdfAndCsvExporter.shareFile(context, generatedPdf, "application/pdf", title)
                     },
-                    trailingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = "PDF") }
+                    trailingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = "PDF", tint = AbmsGold) }
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(AbmsStrings.t(lang, "Done", "مکمل"))
+            Button(onClick = onDismiss, colors = abmsGoldButtonColors()) {
+                Text(AbmsStrings.t(lang, "Done", "مکمل"), fontWeight = FontWeight.Bold)
             }
         }
     )

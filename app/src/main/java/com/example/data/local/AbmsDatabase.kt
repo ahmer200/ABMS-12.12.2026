@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.model.AbmsAuthSecurity
 import com.example.model.AppScreen
 import com.example.model.MasterDataType
 import com.example.model.ReportType
@@ -26,7 +29,7 @@ import kotlinx.coroutines.launch
         BackupSnapshotEntity::class,
         SyncQueueEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AbmsDatabase : RoomDatabase() {
@@ -36,18 +39,27 @@ abstract class AbmsDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: AbmsDatabase? = null
 
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE parties ADD COLUMN city TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE parties ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getInstance(context: Context): AbmsDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     AbmsDatabase::class.java,
                     "abms_database"
-                ).build().also { db ->
-                    INSTANCE = db
-                    CoroutineScope(Dispatchers.IO).launch {
-                        seedDefaultsIfEmpty(db.abmsDao())
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build().also { db ->
+                        INSTANCE = db
+                        CoroutineScope(Dispatchers.IO).launch {
+                            seedDefaultsIfEmpty(db.abmsDao())
+                        }
                     }
-                }
             }
         }
 
@@ -71,21 +83,23 @@ abstract class AbmsDatabase : RoomDatabase() {
                 )
             }
 
-            if (dao.getEmployeesOnce().isEmpty()) {
-                val allScreens = AppScreen.entries.joinToString(",") { it.code }
-                val allReports = ReportType.entries.joinToString(",") { it.code }
+            val allScreens = AppScreen.entries.joinToString(",") { it.code }
+            val allReports = ReportType.entries.joinToString(",") { it.code }
+            val existingEmployees = dao.getEmployeesOnce()
+
+            if (existingEmployees.isEmpty()) {
                 dao.upsertEmployees(
                     listOf(
                         EmployeeEntity(
-                            id = "emp_ahmer",
-                            code = "ABMS-AHMER-4829",
-                            name = "Ahmer",
-                            pinHash = "4829",
+                            id = AbmsAuthSecurity.OWNER_ID,
+                            code = AbmsAuthSecurity.OWNER_CODE,
+                            name = AbmsAuthSecurity.OWNER_NAME,
+                            pinHash = AbmsAuthSecurity.OWNER_PASSWORD_SHA256,
                             role = "OWNER",
                             canEdit = true,
                             canDelete = true,
                             canChat = true,
-                            fingerprintEnabled = true,
+                            fingerprintEnabled = false,
                             allowedScreensCsv = allScreens,
                             allowedReportsCsv = allReports
                         ),
@@ -115,6 +129,35 @@ abstract class AbmsDatabase : RoomDatabase() {
                         )
                     )
                 )
+            } else {
+                val owner = existingEmployees.firstOrNull { it.id == AbmsAuthSecurity.OWNER_ID }
+                if (owner != null && (
+                        owner.pinHash == "4829" ||
+                            owner.pinHash != AbmsAuthSecurity.OWNER_PASSWORD_SHA256 ||
+                            owner.role != "OWNER" ||
+                            !owner.canEdit ||
+                            !owner.canDelete ||
+                            owner.allowedScreensCsv != allScreens ||
+                            owner.allowedReportsCsv != allReports
+                        )
+                ) {
+                    dao.upsertEmployees(
+                        listOf(
+                            owner.copy(
+                                code = AbmsAuthSecurity.OWNER_CODE,
+                                name = AbmsAuthSecurity.OWNER_NAME,
+                                pinHash = AbmsAuthSecurity.OWNER_PASSWORD_SHA256,
+                                role = "OWNER",
+                                canEdit = true,
+                                canDelete = true,
+                                canChat = true,
+                                fingerprintEnabled = false,
+                                allowedScreensCsv = allScreens,
+                                allowedReportsCsv = allReports
+                            )
+                        )
+                    )
+                }
             }
 
             if (dao.getMasterDataOnce().isEmpty()) {

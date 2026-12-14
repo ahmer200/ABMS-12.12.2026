@@ -48,6 +48,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.backup.DailyBackupWorker
+import com.example.data.export.AbmsFullWorkbookExporter
+import com.example.data.export.PdfAndCsvExporter
 import com.example.data.local.AbmsDatabase
 import com.example.data.remote.FirebaseSyncManager
 import com.example.data.remote.attemptAutoSignIn
@@ -73,6 +75,7 @@ import com.example.ui.screens.ShipmentsScreen
 import com.example.ui.screens.UserManualScreen
 import com.example.ui.theme.AbmsGold
 import com.example.ui.theme.AbmsNavy
+import com.example.ui.theme.AbmsNavySurface
 import com.example.ui.theme.AbmsTheme
 import com.example.ui.viewmodel.AbmsViewModel
 import com.google.firebase.Firebase
@@ -164,7 +167,7 @@ private fun AbmsAppRoot() {
     var showQrScanner by remember { mutableStateOf(false) }
     var pendingScannedQuery by remember { mutableStateOf<String?>(null) }
 
-    AbmsTheme(darkTheme = profile.darkMode, fontSize = fontSize) {
+    AbmsTheme(darkTheme = true, fontSize = fontSize) {
         CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
             if (showManual) {
                 BackHandler {
@@ -197,9 +200,23 @@ private fun AbmsAppRoot() {
                 )
             } else {
                 val emp = currentEmployee!!
-                if (currentScreen != AppScreen.DASHBOARD) {
+                val allowedScreens = remember(emp) {
+                    AppScreen.entries.filter { viewModel.canAccessScreen(it) }
+                }
+                val resolvedScreen = if (viewModel.canAccessScreen(currentScreen)) {
+                    currentScreen
+                } else {
+                    allowedScreens.firstOrNull() ?: AppScreen.DASHBOARD
+                }
+                if (resolvedScreen != currentScreen) {
+                    LaunchedEffect(resolvedScreen) {
+                        currentScreenName = resolvedScreen.code
+                    }
+                }
+                val homeScreen = allowedScreens.firstOrNull() ?: AppScreen.DASHBOARD
+                if (resolvedScreen != homeScreen) {
                     BackHandler {
-                        currentScreenName = AppScreen.DASHBOARD.code
+                        currentScreenName = homeScreen.code
                     }
                 }
 
@@ -212,6 +229,9 @@ private fun AbmsAppRoot() {
                         AppScreen.CHAT
                     ).filter { viewModel.canAccessScreen(it) }
                 }
+
+                val canEdit = remember(emp) { viewModel.canEditCurrent() }
+                val canDelete = remember(emp) { viewModel.canDeleteCurrent() }
 
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
@@ -238,7 +258,7 @@ private fun AbmsAppRoot() {
                             Column {
                                 HorizontalDivider(thickness = 1.dp, color = AbmsGold.copy(alpha = 0.45f))
                                 NavigationBar(
-                                    containerColor = AbmsNavy,
+                                    containerColor = AbmsNavySurface,
                                     contentColor = AbmsGold
                                 ) {
                                     navTabs.forEach { screen ->
@@ -284,7 +304,12 @@ private fun AbmsAppRoot() {
                             .fillMaxSize()
                             .padding(innerPadding)
                     ) {
-                        when (currentScreen) {
+                        if (!viewModel.canAccessScreen(resolvedScreen)) {
+                            Text(
+                                text = AbmsStrings.t(lang, "Access denied by Owner.", "اونر کی طرف سے رسائی بند ہے۔"),
+                                modifier = Modifier.padding(24.dp)
+                            )
+                        } else when (resolvedScreen) {
                             AppScreen.DASHBOARD -> DashboardScreen(
                                 lang = lang,
                                 profile = profile,
@@ -297,6 +322,37 @@ private fun AbmsAppRoot() {
                                 onOpenQrScanner = { showQrScanner = true },
                                 onAddTask = { title -> viewModel.addImportantTask(title) },
                                 onToggleTask = { task -> viewModel.toggleImportantTask(task) },
+                                onDeleteTask = { id -> viewModel.deleteImportantTask(id) },
+                                onWriteFullWorkbook = { out ->
+                                    AbmsFullWorkbookExporter.writeFullWorkbookToStream(
+                                        out = out,
+                                        profile = profile,
+                                        inventory = inventory,
+                                        transactions = visibleTransactions,
+                                        parties = parties,
+                                        shipments = visibleShipments,
+                                        tasks = visibleTasks,
+                                        employees = employees
+                                    )
+                                },
+                                onShareFullWorkbookFallback = {
+                                    val file = AbmsFullWorkbookExporter.generateFullWorkbookFile(
+                                        context = context,
+                                        profile = profile,
+                                        inventory = inventory,
+                                        transactions = visibleTransactions,
+                                        parties = parties,
+                                        shipments = visibleShipments,
+                                        tasks = visibleTasks,
+                                        employees = employees
+                                    )
+                                    PdfAndCsvExporter.shareFile(
+                                        context,
+                                        file,
+                                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                        "ABMS Full Excel Workbook"
+                                    )
+                                },
                                 onLogoutEmployee = {
                                     currentScreenName = AppScreen.DASHBOARD.code
                                     viewModel.logoutEmployee()
@@ -307,6 +363,7 @@ private fun AbmsAppRoot() {
                                 lang = lang,
                                 profile = profile,
                                 inventory = inventory,
+                                canEdit = canEdit,
                                 masterOptions = { type -> viewModel.masterOptions(type) },
                                 onOpenQrScanner = { showQrScanner = true },
                                 initialScannedQuery = pendingScannedQuery,
@@ -347,6 +404,7 @@ private fun AbmsAppRoot() {
                                         remarks = remarks
                                     )
                                 },
+                                onBulkImportPurchase = { rows -> viewModel.bulkImportPurchase(rows) },
                                 onBack = {
                                     pendingScannedQuery = null
                                     currentScreenName = AppScreen.DASHBOARD.code
@@ -359,6 +417,7 @@ private fun AbmsAppRoot() {
                                 inventory = inventory,
                                 parties = parties,
                                 salesHistory = visibleTransactions.filter { it.txType == TransactionType.SALE.code },
+                                canEdit = canEdit,
                                 masterOptions = { type -> viewModel.masterOptions(type) },
                                 isOnline = isOnline,
                                 onCheckoutSale = { invNo, party, walkName, walkPhone, cart, payMethod, paidAmt, dispatched, remarks, overrideReason ->
@@ -403,12 +462,16 @@ private fun AbmsAppRoot() {
                             AppScreen.INVENTORY -> InventoryScreen(
                                 lang = lang,
                                 profile = profile,
-                                inventory = inventory
+                                inventory = inventory,
+                                canDelete = canDelete,
+                                onDeleteInventoryItem = { id -> viewModel.deleteInventoryItem(id) }
                             )
 
                             AppScreen.SHIPMENTS -> ShipmentsScreen(
                                 lang = lang,
                                 shipments = visibleShipments,
+                                canEdit = canEdit,
+                                canDelete = canDelete,
                                 masterOptions = { type -> viewModel.masterOptions(type) },
                                 onAddShipment = { date, mode, boxes, weightKg, detail, supplier, rate, paid, partyItems, overrideReason ->
                                     viewModel.addShipment(
@@ -432,7 +495,8 @@ private fun AbmsAppRoot() {
                                         note = note,
                                         newPartyItems = newPartyItems
                                     )
-                                }
+                                },
+                                onDeleteShipment = { id -> viewModel.deleteShipment(id) }
                             )
 
                             AppScreen.REPORTS -> ReportsScreen(
@@ -443,6 +507,7 @@ private fun AbmsAppRoot() {
                                 shipments = visibleShipments,
                                 parties = parties,
                                 isOnline = isOnline,
+                                canEdit = canEdit,
                                 canAccessReport = { r -> viewModel.canAccessReport(r) },
                                 onToggleDispatch = { tx -> viewModel.toggleDispatchStatus(tx) },
                                 onAddExpenseOrCarry = { txType, partyName, method, amt, remarks ->
@@ -499,7 +564,11 @@ private fun AbmsAppRoot() {
                                 parties = parties,
                                 transactions = visibleTransactions,
                                 isOnline = isOnline,
+                                canEdit = canEdit,
+                                canDelete = canDelete,
                                 onSaveParty = { party -> viewModel.saveParty(party) },
+                                onBulkImportParties = { partyType, rows -> viewModel.bulkImportParties(partyType, rows) },
+                                onDeleteParty = { id -> viewModel.deleteParty(id) },
                                 onSendLedgerToChat = { summary, fileName, sizeBytes ->
                                     scope.launch {
                                         viewModel.sendChatMessage(
@@ -531,6 +600,7 @@ private fun AbmsAppRoot() {
                                 auditLogs = auditLogs,
                                 onUpdateProfile = { updated -> viewModel.updateProfile(updated) },
                                 onSaveEmployee = { employee -> viewModel.saveEmployee(employee) },
+                                onDeleteEmployee = { id -> viewModel.deleteEmployee(id) },
                                 onAddMasterData = { type, name, overrideReason ->
                                     viewModel.addMasterData(type, name, overrideReason)
                                 },
@@ -543,7 +613,7 @@ private fun AbmsAppRoot() {
                 }
             }
 
-            if (showQrScanner) {
+            if (showQrScanner && currentEmployee != null) {
                 QrScannerDialog(
                     lang = lang,
                     onDismiss = { showQrScanner = false },

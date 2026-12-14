@@ -1,11 +1,13 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -16,19 +18,25 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.export.PdfAndCsvExporter
 import com.example.data.local.*
 import com.example.model.*
+import com.example.ui.components.AbmsCard
+import com.example.ui.components.AbmsSectionHeading
 import com.example.ui.components.SendDocumentDialog
 import com.example.ui.components.SingleLineListRow
+import com.example.ui.components.abmsFilterChipColors
+import com.example.ui.components.abmsGoldButtonColors
 import com.example.ui.theme.AbmsAlertRed
+import com.example.ui.theme.AbmsDarkBorder
 import com.example.ui.theme.AbmsGold
 import com.example.ui.theme.AbmsNavy
+import com.example.ui.theme.AbmsNavySurface
 import com.example.ui.theme.AbmsSuccessGreen
 import kotlinx.coroutines.launch
 
@@ -41,6 +49,7 @@ fun ReportsScreen(
     shipments: List<ShipmentEntity>,
     parties: List<PartyEntity>,
     isOnline: Boolean,
+    canEdit: Boolean = true,
     canAccessReport: (ReportType) -> Boolean,
     onToggleDispatch: (TransactionEntity) -> Unit,
     onAddExpenseOrCarry: suspend (TransactionType, String, PaymentMethod, Double, String) -> Unit,
@@ -49,9 +58,7 @@ fun ReportsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val allowedReports = remember(ReportType.entries) {
-        ReportType.entries.filter { canAccessReport(it) }
-    }
+    val allowedReports = ReportType.entries.filter { canAccessReport(it) }
     var selectedReport by remember(allowedReports) {
         mutableStateOf(allowedReports.firstOrNull() ?: ReportType.SALE)
     }
@@ -118,7 +125,7 @@ fun ReportsScreen(
             )
             ReportType.STOCK -> Triple(
                 "Stock Report",
-                listOf("SKU", "Name", "Batch", "In Hand", "Ferigd", "Cost PKR"),
+                listOf("SKU", "Name", "Batch", "In Hand", "Freight", "Cost PKR"),
                 inventory.filter {
                     search.isBlank() || it.skuId.contains(search, true) || it.skuName.contains(search, true)
                 }.map {
@@ -259,23 +266,53 @@ fun ReportsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(AbmsNavy)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         if (allowedReports.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text(AbmsStrings.t(lang, "No reports assigned to your role.", "آپ کے رول کے لیے کوئی رپورٹ الاٹ نہیں ہے۔"), color = AbmsAlertRed)
+            AbmsCard {
+                AbmsSectionHeading(AbmsStrings.t(lang, "REPORTS ACCESS RESTRICTED", "رپورٹس تک رسائی بند ہے"))
+                Text(
+                    AbmsStrings.t(lang, "No reports assigned to your role by Owner.", "اونر کی جانب سے آپ کو کوئی رپورٹ الاٹ نہیں کی گئی۔"),
+                    color = AbmsAlertRed
+                )
             }
             return@Column
         }
 
-        // Filters & Report Selector
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        // Card 1: Filters & 13 Reports Selector
+        AbmsCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AbmsSectionHeading(
+                    AbmsStrings.t(
+                        lang,
+                        "REPORTS (${allowedReports.size}/13 ALLOWED)",
+                        "رپورٹس (${allowedReports.size}/13)"
+                    )
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    IconButton(onClick = {
+                        val (title, headers, rows) = buildExportTable()
+                        val csv = PdfAndCsvExporter.generateCsvFile(context, title, headers, rows)
+                        PdfAndCsvExporter.shareFile(context, csv, "text/csv", title)
+                    }) {
+                        Icon(Icons.Default.Download, contentDescription = "Export CSV", tint = AbmsGold)
+                    }
+                    IconButton(onClick = {
+                        val (title, headers, rows) = buildExportTable()
+                        val pdf = PdfAndCsvExporter.generateTableReportPdf(context, profile, title, headers, rows)
+                        PdfAndCsvExporter.shareFile(context, pdf, "application/pdf", title)
+                    }) {
+                        Icon(Icons.Default.PictureAsPdf, contentDescription = "Export PDF", tint = AbmsGold)
+                    }
+                }
+            }
+
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedTextField(
                     value = dateFrom, onValueChange = { dateFrom = it },
@@ -300,26 +337,16 @@ fun ReportsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 listOf("All", "By Sea", "By Air").forEach { m ->
-                    FilterChip(selected = modeFilter == m, onClick = { modeFilter = m }, label = { Text(m) })
-                }
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = {
-                    val (title, headers, rows) = buildExportTable()
-                    val csv = PdfAndCsvExporter.generateCsvFile(context, title, headers, rows)
-                    PdfAndCsvExporter.shareFile(context, csv, "text/csv", title)
-                }) {
-                    Icon(Icons.Default.Download, contentDescription = "Export CSV", tint = AbmsGold)
-                }
-                IconButton(onClick = {
-                    val (title, headers, rows) = buildExportTable()
-                    val pdf = PdfAndCsvExporter.generateTableReportPdf(context, profile, title, headers, rows)
-                    PdfAndCsvExporter.shareFile(context, pdf, "application/pdf", title)
-                }) {
-                    Icon(Icons.Default.PictureAsPdf, contentDescription = "Export PDF", tint = AbmsGold)
+                    FilterChip(
+                        selected = modeFilter == m,
+                        onClick = { modeFilter = m },
+                        colors = abmsFilterChipColors(),
+                        label = { Text(m) }
+                    )
                 }
             }
 
-            // 13 Reports horizontal chip selector
+            // Allowed Reports Chips (Sab ko sab allow nahi)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -330,6 +357,7 @@ fun ReportsScreen(
                     FilterChip(
                         selected = selectedReport == report,
                         onClick = { selectedReport = report },
+                        colors = abmsFilterChipColors(),
                         label = {
                             Text(
                                 if (lang == AppLanguage.UR) report.titleUr else report.titleEn,
@@ -341,29 +369,29 @@ fun ReportsScreen(
             }
         }
 
-        // Report-specific action strip (Add Expense / Add Carry / Send Ledger)
+        // Report-specific actions (Gold + Black Text)
         when (selectedReport) {
-            ReportType.EXTRA_EXPENSE -> {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    Button(onClick = { showAddEntryDialog = TransactionType.EXPENSE }) {
+            ReportType.EXTRA_EXPENSE -> if (canEdit) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Button(
+                        onClick = { showAddEntryDialog = TransactionType.EXPENSE },
+                        colors = abmsGoldButtonColors()
+                    ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(AbmsStrings.t(lang, "Add Extra Expense", "اضافی خرچ درج کریں"))
+                        Text(AbmsStrings.t(lang, "Add Extra Expense", "اضافی خرچ درج کریں"), fontWeight = FontWeight.Bold)
                     }
                 }
             }
-            ReportType.CARRY -> {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    Button(onClick = { showAddEntryDialog = TransactionType.CARRY }) {
+            ReportType.CARRY -> if (canEdit) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Button(
+                        onClick = { showAddEntryDialog = TransactionType.CARRY },
+                        colors = abmsGoldButtonColors()
+                    ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(AbmsStrings.t(lang, "Add Carry", "کیری درج کریں"))
+                        Text(AbmsStrings.t(lang, "Add Carry", "کیری درج کریں"), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -373,17 +401,23 @@ fun ReportsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(onClick = { ledgerSendParty = null to targetType }) {
+                    Button(
+                        onClick = { ledgerSendParty = null to targetType },
+                        colors = abmsGoldButtonColors()
+                    ) {
                         Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(AbmsStrings.t(lang, "Send Full Ledger", "مکمل لیجر بھیجیں"))
+                        Text(AbmsStrings.t(lang, "Send Full Ledger", "مکمل لیجر بھیجیں"), fontWeight = FontWeight.Bold)
                     }
                     partyNames.forEach { p ->
-                        OutlinedButton(onClick = { ledgerSendParty = p to targetType }) {
+                        OutlinedButton(
+                            onClick = { ledgerSendParty = p to targetType },
+                            border = BorderStroke(1.dp, AbmsDarkBorder),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = AbmsGold)
+                        ) {
                             Text("${AbmsStrings.t(lang, "Send:", "بھیجیں:")} ${p.name}")
                         }
                     }
@@ -392,61 +426,80 @@ fun ReportsScreen(
             else -> Unit
         }
 
-        // Report Table Content (NO CARDS, Single Line Rows)
-        val (reportTitle, headers, rows) = buildExportTable()
-        Row(
+        // Card 2: Report Data Card (#13233F)
+        val (reportTitle, _, rows) = buildExportTable()
+        Card(
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = AbmsNavySurface),
+            border = BorderStroke(1.dp, AbmsDarkBorder),
             modifier = Modifier
                 .fillMaxWidth()
-                .background(AbmsNavy)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+                .weight(1f)
         ) {
-            Text(reportTitle, color = AbmsGold, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
-            Text("${rows.size} ${AbmsStrings.t(lang, "Rows", "قطاریں")}", color = AbmsGold, style = MaterialTheme.typography.labelMedium)
-        }
-        HorizontalDivider(color = AbmsGold)
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(reportTitle, color = AbmsGold, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                    Text("${rows.size} ${AbmsStrings.t(lang, "Rows", "قطاریں")}", color = AbmsGold, style = MaterialTheme.typography.labelMedium)
+                }
+                HorizontalDivider(color = AbmsGold.copy(alpha = 0.7f))
 
-        LazyColumn(modifier = Modifier.weight(1f)) {
-            if (selectedReport == ReportType.DISPATCH_STATUS) {
-                val dispatchList = filteredTx.filter { it.txType == TransactionType.SALE.code }
-                items(dispatchList, key = { it.id }) { tx ->
-                    SingleLineListRow(
-                        leadingLabel = "${tx.txDate} • #${tx.invoiceNo} • ${tx.partyName}",
-                        valueText = if (tx.dispatched) "Dispatched" else "Not Dispatched",
-                        accentColor = if (tx.dispatched) AbmsSuccessGreen else AbmsAlertRed,
-                        onClick = { onToggleDispatch(tx) }
-                    )
-                }
-            } else if (selectedReport == ReportType.BANK) {
-                val bankSum = filteredTx.filter { it.paymentMethod == PaymentMethod.BANK.code }.sumOf { it.paidAmount }
-                val jcSum = filteredTx.filter { it.paymentMethod == PaymentMethod.JAZZCASH.code }.sumOf { it.paidAmount }
-                val epSum = filteredTx.filter { it.paymentMethod == PaymentMethod.EASYPAISA.code }.sumOf { it.paidAmount }
-                val cashSum = filteredTx.filter { it.paymentMethod == PaymentMethod.CASH.code }.sumOf { it.paidAmount }
-                item {
-                    SingleLineListRow("Bank Total", "PKR ${AbmsDateUtils.formatMoney(bankSum)}", AbmsGold)
-                    SingleLineListRow("JazzCash Total", "PKR ${AbmsDateUtils.formatMoney(jcSum)}")
-                    SingleLineListRow("EasyPaisa Total", "PKR ${AbmsDateUtils.formatMoney(epSum)}")
-                    SingleLineListRow("Cash Total", "PKR ${AbmsDateUtils.formatMoney(cashSum)}")
-                }
-                items(rows) { r ->
-                    SingleLineListRow(
-                        leadingLabel = r.dropLast(1).joinToString(" | "),
-                        valueText = r.lastOrNull() ?: ""
-                    )
-                }
-            } else {
-                if (rows.isEmpty()) {
-                    item {
-                        Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                            Text(AbmsStrings.t(lang, "No records for selected filter.", "کوئی ریکارڈ نہیں ملا۔"))
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(vertical = 6.dp)
+                ) {
+                    if (selectedReport == ReportType.DISPATCH_STATUS) {
+                        val dispatchList = filteredTx.filter { it.txType == TransactionType.SALE.code }
+                        items(dispatchList, key = { it.id }) { tx ->
+                            SingleLineListRow(
+                                leadingLabel = "${tx.txDate} • #${tx.invoiceNo} • ${tx.partyName}",
+                                valueText = if (tx.dispatched) "Dispatched" else "Not Dispatched",
+                                accentColor = if (tx.dispatched) AbmsSuccessGreen else AbmsAlertRed,
+                                rowBackground = AbmsNavy,
+                                onClick = if (canEdit) {
+                                    { onToggleDispatch(tx) }
+                                } else null
+                            )
                         }
-                    }
-                } else {
-                    items(rows) { row ->
-                        SingleLineListRow(
-                            leadingLabel = row.dropLast(1).joinToString(" | "),
-                            valueText = row.lastOrNull() ?: ""
-                        )
+                    } else if (selectedReport == ReportType.BANK) {
+                        val bankSum = filteredTx.filter { it.paymentMethod == PaymentMethod.BANK.code }.sumOf { it.paidAmount }
+                        val jcSum = filteredTx.filter { it.paymentMethod == PaymentMethod.JAZZCASH.code }.sumOf { it.paidAmount }
+                        val epSum = filteredTx.filter { it.paymentMethod == PaymentMethod.EASYPAISA.code }.sumOf { it.paidAmount }
+                        val cashSum = filteredTx.filter { it.paymentMethod == PaymentMethod.CASH.code }.sumOf { it.paidAmount }
+                        item {
+                            SingleLineListRow("Bank Total", "PKR ${AbmsDateUtils.formatMoney(bankSum)}", AbmsGold, rowBackground = AbmsNavy)
+                            SingleLineListRow("JazzCash Total", "PKR ${AbmsDateUtils.formatMoney(jcSum)}", rowBackground = AbmsNavy)
+                            SingleLineListRow("EasyPaisa Total", "PKR ${AbmsDateUtils.formatMoney(epSum)}", rowBackground = AbmsNavy)
+                            SingleLineListRow("Cash Total", "PKR ${AbmsDateUtils.formatMoney(cashSum)}", rowBackground = AbmsNavy)
+                        }
+                        items(rows) { r ->
+                            SingleLineListRow(
+                                leadingLabel = r.dropLast(1).joinToString(" | "),
+                                valueText = r.lastOrNull() ?: "",
+                                rowBackground = AbmsNavy
+                            )
+                        }
+                    } else {
+                        if (rows.isEmpty()) {
+                            item {
+                                Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                                    Text(AbmsStrings.t(lang, "No records for selected filter.", "کوئی ریکارڈ نہیں ملا۔"), color = Color(0xFFCBD5E1))
+                                }
+                            }
+                        } else {
+                            items(rows) { row ->
+                                SingleLineListRow(
+                                    leadingLabel = row.dropLast(1).joinToString(" | "),
+                                    valueText = row.lastOrNull() ?: "",
+                                    rowBackground = AbmsNavy
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -504,7 +557,10 @@ private fun AddExpenseOrCarryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (type == TransactionType.EXPENSE) "Add Extra Expense" else "Add Carry") },
+        containerColor = AbmsNavySurface,
+        titleContentColor = AbmsGold,
+        textContentColor = Color.White,
+        title = { Text(if (type == TransactionType.EXPENSE) "Add Extra Expense" else "Add Carry", color = AbmsGold, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title / Party") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -515,20 +571,28 @@ private fun AddExpenseOrCarryDialog(
                 )
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     PaymentMethod.entries.forEach { m ->
-                        FilterChip(selected = method == m, onClick = { method = m }, label = { Text(m.labelEn) })
+                        FilterChip(
+                            selected = method == m,
+                            onClick = { method = m },
+                            colors = abmsFilterChipColors(),
+                            label = { Text(m.labelEn) }
+                        )
                     }
                 }
                 OutlinedTextField(value = remarks, onValueChange = { remarks = it }, label = { Text("Remarks") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
-            Button(onClick = {
-                val amt = amountText.toDoubleOrNull() ?: 0.0
-                if (title.isNotBlank() && amt > 0) onSave(title, method, amt, remarks)
-            }) { Text(AbmsStrings.t(lang, "Save", "محفوظ کریں")) }
+            Button(
+                onClick = {
+                    val amt = amountText.toDoubleOrNull() ?: 0.0
+                    if (title.isNotBlank() && amt > 0) onSave(title, method, amt, remarks)
+                },
+                colors = abmsGoldButtonColors()
+            ) { Text(AbmsStrings.t(lang, "Save", "محفوظ کریں"), fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(AbmsStrings.t(lang, "Back", "واپس")) }
+            TextButton(onClick = onDismiss) { Text(AbmsStrings.t(lang, "Back", "واپس"), color = AbmsGold) }
         }
     )
 }

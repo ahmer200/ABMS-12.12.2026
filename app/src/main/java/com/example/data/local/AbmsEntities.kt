@@ -51,9 +51,11 @@ data class PartyEntity(
     val partyType: String, // CUSTOMER or VENDOR
     val name: String,
     val phone: String,
+    val city: String = "",
     val address: String,
     val email: String,
     val openingBalance: Double = 0.0,
+    val notes: String = "",
     val updatedAtMillis: Long = System.currentTimeMillis()
 )
 
@@ -93,9 +95,9 @@ data class InventoryEntity(
     ).joinToString("|") { it.trim().lowercase() }
 
     /**
-     * Requirement 4: Single line Ferigd display e.g. "Ferigd 1.80 By Sea"
+     * Requirement 4: Single line Freight display e.g. "Freight 1.80 By Sea"
      */
-    fun ferigdSingleLine(): String = "Ferigd ${"%.2f".format(ferigdAmount)} $ferigdMode"
+    fun ferigdSingleLine(): String = "Freight ${"%.2f".format(ferigdAmount)} $ferigdMode"
 }
 
 @Entity(tableName = "transactions")

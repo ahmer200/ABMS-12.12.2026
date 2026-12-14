@@ -130,19 +130,23 @@ class FirebaseSyncManager(
         }
 
         attachCollectionListener(uid, "employees") { docs ->
+            val allScreens = com.example.model.AppScreen.entries.joinToString(",") { it.code }
+            val allReports = com.example.model.ReportType.entries.joinToString(",") { it.code }
             val remote = docs.map { d ->
+                val isLockedOwner = d.id == com.example.model.AbmsAuthSecurity.OWNER_ID
+                val rawPin = d.getString("pinHash") ?: "1111"
                 EmployeeEntity(
                     id = d.id,
-                    code = d.getString("code") ?: "",
-                    name = d.getString("name") ?: "",
-                    pinHash = d.getString("pinHash") ?: "1111",
-                    role = d.getString("role") ?: "STAFF",
-                    canEdit = d.getBoolean("canEdit") ?: false,
-                    canDelete = d.getBoolean("canDelete") ?: false,
-                    canChat = d.getBoolean("canChat") ?: true,
-                    fingerprintEnabled = d.getBoolean("fingerprintEnabled") ?: false,
-                    allowedScreensCsv = d.getString("allowedScreensCsv") ?: "",
-                    allowedReportsCsv = d.getString("allowedReportsCsv") ?: "",
+                    code = if (isLockedOwner) com.example.model.AbmsAuthSecurity.OWNER_CODE else (d.getString("code") ?: ""),
+                    name = if (isLockedOwner) com.example.model.AbmsAuthSecurity.OWNER_NAME else (d.getString("name") ?: ""),
+                    pinHash = if (isLockedOwner) com.example.model.AbmsAuthSecurity.OWNER_PASSWORD_SHA256 else rawPin,
+                    role = if (isLockedOwner) "OWNER" else (d.getString("role") ?: "STAFF"),
+                    canEdit = if (isLockedOwner) true else (d.getBoolean("canEdit") ?: false),
+                    canDelete = if (isLockedOwner) true else (d.getBoolean("canDelete") ?: false),
+                    canChat = if (isLockedOwner) true else (d.getBoolean("canChat") ?: true),
+                    fingerprintEnabled = if (isLockedOwner) false else (d.getBoolean("fingerprintEnabled") ?: false),
+                    allowedScreensCsv = if (isLockedOwner) allScreens else (d.getString("allowedScreensCsv") ?: ""),
+                    allowedReportsCsv = if (isLockedOwner) allReports else (d.getString("allowedReportsCsv") ?: ""),
                     updatedAtMillis = d.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time ?: 0L
                 )
             }
@@ -169,9 +173,11 @@ class FirebaseSyncManager(
                     partyType = d.getString("partyType") ?: "CUSTOMER",
                     name = d.getString("name") ?: "",
                     phone = d.getString("phone") ?: "",
+                    city = d.getString("city") ?: "",
                     address = d.getString("address") ?: "",
                     email = d.getString("email") ?: "",
                     openingBalance = d.getDouble("openingBalance") ?: 0.0,
+                    notes = d.getString("notes") ?: "",
                     updatedAtMillis = d.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time ?: 0L
                 )
             }
@@ -461,7 +467,7 @@ class FirebaseSyncManager(
             "fingerprintEnabled", "allowedScreensCsv", "allowedReportsCsv"
         )
         "master_data" -> setOf("masterType", "name", "normalizedName")
-        "parties" -> setOf("partyType", "name", "phone", "address", "email", "openingBalance")
+        "parties" -> setOf("partyType", "name", "phone", "city", "address", "email", "openingBalance", "notes")
         "inventory" -> setOf(
             "skuName", "centRmb", "pricePkr", "ferigdAmount", "ferigdMode", "rmbToPkrRate",
             "costPkr", "openingQty", "inHandQty", "recDate", "remarks", "supplierName"

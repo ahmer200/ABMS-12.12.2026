@@ -10,14 +10,14 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
@@ -25,6 +25,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -32,10 +33,16 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.data.local.*
 import com.example.model.*
+import com.example.ui.components.AbmsCard
+import com.example.ui.components.AbmsSectionHeading
 import com.example.ui.components.SingleLineListRow
+import com.example.ui.components.abmsFilterChipColors
+import com.example.ui.components.abmsGoldButtonColors
 import com.example.ui.theme.AbmsAlertRed
+import com.example.ui.theme.AbmsDarkBorder
 import com.example.ui.theme.AbmsGold
 import com.example.ui.theme.AbmsNavy
+import com.example.ui.theme.AbmsNavySurface
 import com.example.ui.theme.AbmsSuccessGreen
 import com.example.ui.theme.AbmsWarningAmber
 import com.example.ui.viewmodel.ActionOutcome
@@ -61,16 +68,24 @@ fun ChatScreen(
 
     val hasChatPermission = currentEmployee.role == EmployeeRole.OWNER.code || currentEmployee.canChat
     if (!hasChatPermission) {
-        Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            Text(
-                AbmsStrings.t(lang, "Chat access is disabled for your role by Owner.", "اونر کی جانب سے آپ کے لیے چیٹ بند ہے۔"),
-                color = AbmsAlertRed
-            )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(AbmsNavy)
+                .padding(20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            AbmsCard {
+                Text(
+                    AbmsStrings.t(lang, "Chat access is disabled for your role by Owner.", "اونر کی جانب سے آپ کے لیے چیٹ بند ہے۔"),
+                    color = AbmsAlertRed,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
         return
     }
 
-    // Rooms: Group Chat + 1-to-1 with each other employee
     val peers = remember(employees, currentEmployee) {
         employees.filter { it.code != currentEmployee.code }
     }
@@ -87,7 +102,6 @@ fun ChatScreen(
     var showInvoicePicker by remember { mutableStateOf(false) }
     var showQrPicker by remember { mutableStateOf(false) }
 
-    // Voice recording state
     var isRecording by remember { mutableStateOf(false) }
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var recordedFile by remember { mutableStateOf<File?>(null) }
@@ -143,109 +157,118 @@ fun ChatScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(AbmsNavy)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Room selector strip (Group + 1-to-1)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            FilterChip(
-                selected = selectedRoomId == "GROUP_MAIN",
-                onClick = {
-                    selectedRoomId = "GROUP_MAIN"
-                    selectedRoomTitle = "ABMS Group Chat"
-                    isGroupRoom = true
-                },
-                label = { Text(AbmsStrings.t(lang, "Group Chat", "گروپ چیٹ")) }
-            )
-            peers.forEach { peer ->
-                val pair = listOf(currentEmployee.code, peer.code).sorted().joinToString("_")
-                val rid = "DM_$pair"
+        AbmsCard {
+            AbmsSectionHeading(AbmsStrings.t(lang, "TEAM CHAT ROOMS", "ٹیم چیٹ رومز"))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 FilterChip(
-                    selected = selectedRoomId == rid,
+                    selected = selectedRoomId == "GROUP_MAIN",
                     onClick = {
-                        selectedRoomId = rid
-                        selectedRoomTitle = peer.name
-                        isGroupRoom = false
+                        selectedRoomId = "GROUP_MAIN"
+                        selectedRoomTitle = "ABMS Group Chat"
+                        isGroupRoom = true
                     },
-                    label = { Text("${peer.name} (1:1)") }
+                    colors = abmsFilterChipColors(),
+                    label = { Text(AbmsStrings.t(lang, "Group Chat", "گروپ چیٹ")) }
                 )
+                peers.forEach { peer ->
+                    val pair = listOf(currentEmployee.code, peer.code).sorted().joinToString("_")
+                    val rid = "DM_$pair"
+                    FilterChip(
+                        selected = selectedRoomId == rid,
+                        onClick = {
+                            selectedRoomId = rid
+                            selectedRoomTitle = peer.name
+                            isGroupRoom = false
+                        },
+                        colors = abmsFilterChipColors(),
+                        label = { Text("${peer.name} (1:1)") }
+                    )
+                }
             }
         }
 
         if (!errorMsg.isNullOrBlank()) {
-            Text(errorMsg!!, color = AbmsAlertRed, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp))
+            Text(errorMsg!!, color = AbmsAlertRed, style = MaterialTheme.typography.bodySmall)
         }
 
-        // Single-line Message List
-        LazyColumn(modifier = Modifier.weight(1f)) {
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             if (roomMessages.isEmpty()) {
                 item {
-                    Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                        Text(AbmsStrings.t(lang, "No messages in $selectedRoomTitle yet.", "ابھی کوئی پیغام نہیں۔"))
+                    AbmsCard {
+                        Text(
+                            AbmsStrings.t(lang, "No messages in $selectedRoomTitle yet.", "ابھی کوئی پیغام نہیں۔"),
+                            color = Color(0xFFCBD5E1)
+                        )
                     }
                 }
             } else {
                 items(roomMessages, key = { it.id }) { msg ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Card(
+                        shape = RoundedCornerShape(10.dp),
+                        colors = CardDefaults.cardColors(containerColor = AbmsNavySurface),
+                        border = BorderStroke(1.dp, AbmsDarkBorder),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(msg.senderName, fontWeight = FontWeight.Bold, color = AbmsGold, style = MaterialTheme.typography.labelMedium)
-                                Text(msg.msgType, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(AbmsDateUtils.formatDateTime(msg.sentAtMillis), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Text(msg.text, style = MaterialTheme.typography.bodyMedium)
-                            if (msg.attachmentName.isNotBlank()) {
-                                Text(
-                                    text = "${msg.attachmentName} (${(msg.attachmentSizeBytes / 1024).coerceAtLeast(1)} KB)",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = AbmsGold
-                                )
-                            }
-                        }
-                        if (msg.msgType == ChatMsgType.VOICE.code && msg.attachmentUri.isNotBlank()) {
-                            IconButton(onClick = {
-                                try {
-                                    MediaPlayer().apply {
-                                        setDataSource(msg.attachmentUri)
-                                        prepare()
-                                        start()
-                                    }
-                                } catch (_: Exception) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(msg.senderName, fontWeight = FontWeight.Bold, color = AbmsGold, style = MaterialTheme.typography.labelMedium)
+                                    Text(msg.msgType, style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
+                                    Text(AbmsDateUtils.formatDateTime(msg.sentAtMillis), style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
                                 }
-                            }) {
-                                Icon(Icons.Default.PlayArrow, contentDescription = "Play Voice", tint = AbmsGold)
+                                Text(msg.text, style = MaterialTheme.typography.bodyMedium, color = Color.White)
+                                if (msg.attachmentName.isNotBlank()) {
+                                    Text(
+                                        text = "${msg.attachmentName} (${(msg.attachmentSizeBytes / 1024).coerceAtLeast(1)} KB)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = AbmsGold
+                                    )
+                                }
                             }
+                            if (msg.msgType == ChatMsgType.VOICE.code && msg.attachmentUri.isNotBlank()) {
+                                IconButton(onClick = {
+                                    try {
+                                        MediaPlayer().apply {
+                                            setDataSource(msg.attachmentUri)
+                                            prepare()
+                                            start()
+                                        }
+                                    } catch (_: Exception) {
+                                    }
+                                }) {
+                                    Icon(Icons.Default.PlayArrow, contentDescription = "Play Voice", tint = AbmsGold)
+                                }
+                            }
+                            Text(
+                                text = if (msg.pendingSync) AbmsStrings.t(lang, "Queued", "کیو") else AbmsStrings.t(lang, "Sent", "بھیجا"),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (msg.pendingSync) AbmsWarningAmber else AbmsSuccessGreen
+                            )
                         }
-                        Text(
-                            text = if (msg.pendingSync) AbmsStrings.t(lang, "Queued", "کیو") else AbmsStrings.t(lang, "Sent", "بھیجا"),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (msg.pendingSync) AbmsWarningAmber else AbmsSuccessGreen
-                        )
                     }
-                    HorizontalDivider(thickness = 0.8.dp, color = MaterialTheme.colorScheme.outline)
                 }
             }
         }
 
-        // Attachment & Input Bar (Photo, PDF, Invoice, QR, Voice, Text)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        AbmsCard {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
@@ -344,7 +367,7 @@ fun ChatScreen(
                         }
                     },
                     modifier = Modifier.height(48.dp).testTag("chat_send_button"),
-                    colors = ButtonDefaults.buttonColors(containerColor = AbmsNavy, contentColor = AbmsGold)
+                    colors = abmsGoldButtonColors()
                 ) {
                     Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send")
                 }
@@ -355,10 +378,13 @@ fun ChatScreen(
     if (showInvoicePicker) {
         AlertDialog(
             onDismissRequest = { showInvoicePicker = false },
-            title = { Text(AbmsStrings.t(lang, "Attach Invoice", "انوائس منسلک کریں")) },
+            containerColor = AbmsNavySurface,
+            titleContentColor = AbmsGold,
+            textContentColor = Color.White,
+            title = { Text(AbmsStrings.t(lang, "Attach Invoice", "انوائس منسلک کریں"), fontWeight = FontWeight.Bold) },
             text = {
                 Column {
-                    if (sales.isEmpty()) Text("No invoices yet.")
+                    if (sales.isEmpty()) Text("No invoices yet.", color = Color(0xFFCBD5E1))
                     sales.take(8).forEach { tx ->
                         SingleLineListRow(
                             leadingLabel = "#${tx.invoiceNo} • ${tx.partyName}",
@@ -378,17 +404,24 @@ fun ChatScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showInvoicePicker = false }) { Text("Close") } }
+            confirmButton = {
+                Button(onClick = { showInvoicePicker = false }, colors = abmsGoldButtonColors()) {
+                    Text("Close", fontWeight = FontWeight.Bold)
+                }
+            }
         )
     }
 
     if (showQrPicker) {
         AlertDialog(
             onDismissRequest = { showQrPicker = false },
-            title = { Text(AbmsStrings.t(lang, "Attach Item QR", "آئٹم کیو آر منسلک کریں")) },
+            containerColor = AbmsNavySurface,
+            titleContentColor = AbmsGold,
+            textContentColor = Color.White,
+            title = { Text(AbmsStrings.t(lang, "Attach Item QR", "آئٹم کیو آر منسلک کریں"), fontWeight = FontWeight.Bold) },
             text = {
                 Column {
-                    if (inventory.isEmpty()) Text("No items yet.")
+                    if (inventory.isEmpty()) Text("No items yet.", color = Color(0xFFCBD5E1))
                     inventory.take(8).forEach { item ->
                         SingleLineListRow(
                             leadingLabel = "${item.skuId} • ${item.skuName}",
@@ -406,7 +439,11 @@ fun ChatScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showQrPicker = false }) { Text("Close") } }
+            confirmButton = {
+                Button(onClick = { showQrPicker = false }, colors = abmsGoldButtonColors()) {
+                    Text("Close", fontWeight = FontWeight.Bold)
+                }
+            }
         )
     }
 }

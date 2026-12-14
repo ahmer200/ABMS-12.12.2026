@@ -1,13 +1,14 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddShoppingCart
@@ -19,6 +20,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -29,12 +31,18 @@ import androidx.compose.ui.unit.dp
 import com.example.data.export.PdfAndCsvExporter
 import com.example.data.local.*
 import com.example.model.*
+import com.example.ui.components.AbmsCard
+import com.example.ui.components.AbmsSectionHeading
 import com.example.ui.components.MasterDropdownField
 import com.example.ui.components.OwnerOverrideDialog
 import com.example.ui.components.SendDocumentDialog
+import com.example.ui.components.abmsFilterChipColors
+import com.example.ui.components.abmsGoldButtonColors
 import com.example.ui.theme.AbmsAlertRed
+import com.example.ui.theme.AbmsDarkBorder
 import com.example.ui.theme.AbmsGold
 import com.example.ui.theme.AbmsNavy
+import com.example.ui.theme.AbmsNavySurface
 import com.example.ui.theme.AbmsSuccessGreen
 import com.example.ui.viewmodel.ActionOutcome
 import kotlinx.coroutines.launch
@@ -46,6 +54,7 @@ fun SaleScreen(
     inventory: List<InventoryEntity>,
     parties: List<PartyEntity>,
     salesHistory: List<TransactionEntity>,
+    canEdit: Boolean = true,
     masterOptions: (MasterDataType) -> List<String>,
     isOnline: Boolean,
     onCheckoutSale: suspend (
@@ -62,7 +71,6 @@ fun SaleScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    // 8 Filter Keywords
     var fSize by remember { mutableStateOf("") }
     var fCat by remember { mutableStateOf("") }
     var fSub by remember { mutableStateOf("") }
@@ -105,16 +113,13 @@ fun SaleScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(AbmsNavy)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Filter Header + SEARCH / CLEAR + Return Button
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        // Card 1: Filters
+        AbmsCard {
+            AbmsSectionHeading(AbmsStrings.t(lang, "SALE FILTERS", "فروخت فلٹرز"))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterMiniField(fSize, { fSize = it }, AbmsStrings.t(lang, "Size", "سائز"), Modifier.weight(1f))
                 FilterMiniField(fCat, { fCat = it }, AbmsStrings.t(lang, "Category", "کیٹیگری"), Modifier.weight(1f))
@@ -135,11 +140,11 @@ fun SaleScreen(
                 Button(
                     onClick = { searchApplied = true },
                     modifier = Modifier.height(42.dp).testTag("sale_search_button"),
-                    colors = ButtonDefaults.buttonColors(containerColor = AbmsNavy, contentColor = AbmsGold)
+                    colors = abmsGoldButtonColors()
                 ) {
                     Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("SEARCH")
+                    Text("SEARCH", fontWeight = FontWeight.Bold)
                 }
                 OutlinedButton(
                     onClick = {
@@ -147,6 +152,8 @@ fun SaleScreen(
                         fShape = ""; fOneTp = ""; fUnit = ""; fBatch = ""
                         searchApplied = false
                     },
+                    border = BorderStroke(1.dp, AbmsDarkBorder),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AbmsGold),
                     modifier = Modifier.height(42.dp).testTag("sale_clear_button")
                 ) {
                     Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -154,14 +161,16 @@ fun SaleScreen(
                     Text("CLEAR")
                 }
                 Spacer(Modifier.weight(1f))
-                // Requirement 15: Return Button in Sale
-                OutlinedButton(
-                    onClick = { showReturnDialog = true },
-                    modifier = Modifier.height(42.dp).testTag("sale_return_button")
-                ) {
-                    Icon(Icons.Default.AssignmentReturn, contentDescription = null, tint = AbmsAlertRed, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(AbmsStrings.t(lang, "Return", "واپسی"), color = AbmsAlertRed)
+                if (canEdit) {
+                    OutlinedButton(
+                        onClick = { showReturnDialog = true },
+                        border = BorderStroke(1.dp, AbmsAlertRed),
+                        modifier = Modifier.height(42.dp).testTag("sale_return_button")
+                    ) {
+                        Icon(Icons.Default.AssignmentReturn, contentDescription = null, tint = AbmsAlertRed, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(AbmsStrings.t(lang, "Return", "واپسی"), color = AbmsAlertRed)
+                    }
                 }
             }
         }
@@ -171,115 +180,124 @@ fun SaleScreen(
                 text = statusMsg!!,
                 color = if (isError) AbmsAlertRed else AbmsSuccessGreen,
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                modifier = Modifier.padding(horizontal = 4.dp)
             )
         }
 
-        // Single-line Table Header (15 columns)
-        Row(
+        // Card 2: Stock Table
+        Card(
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = AbmsNavySurface),
+            border = BorderStroke(1.dp, AbmsDarkBorder),
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(hScroll)
-                .background(AbmsNavy)
-                .padding(vertical = 8.dp, horizontal = 8.dp)
+                .weight(1f)
         ) {
-            TableCell("SKU ID", 95.dp, true)
-            TableCell("SKU Name", 130.dp, true)
-            TableCell("Size", 70.dp, true)
-            TableCell("Category", 85.dp, true)
-            TableCell("Sub", 80.dp, true)
-            TableCell("Color", 75.dp, true)
-            TableCell("Shape", 75.dp, true)
-            TableCell("1TP", 65.dp, true)
-            TableCell("Unit", 65.dp, true)
-            TableCell("Batch", 75.dp, true)
-            TableCell("Cent", 65.dp, true)
-            TableCell("Ferigd", 125.dp, true)
-            TableCell("Opening Wt/Pcs", 105.dp, true)
-            TableCell("Rec Date", 90.dp, true)
-            TableCell("Remarks", 110.dp, true)
-        }
-        HorizontalDivider(color = AbmsGold)
-
-        // Matching Rows
-        LazyColumn(modifier = Modifier.weight(1f)) {
-            if (matchingItems.isEmpty()) {
-                item {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(AbmsStrings.t(lang, "No matching items in inventory.", "کوئی آئٹم نہیں ملا۔"))
-                    }
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(hScroll)
+                        .background(AbmsNavySurface)
+                        .padding(vertical = 10.dp, horizontal = 8.dp)
+                ) {
+                    TableCell("SKU ID", 95.dp, true)
+                    TableCell("SKU Name", 130.dp, true)
+                    TableCell("In Hand", 80.dp, true)
+                    TableCell("Size", 70.dp, true)
+                    TableCell("Category", 85.dp, true)
+                    TableCell("Sub", 80.dp, true)
+                    TableCell("Color", 75.dp, true)
+                    TableCell("Shape", 75.dp, true)
+                    TableCell("1TP", 65.dp, true)
+                    TableCell("Unit", 65.dp, true)
+                    TableCell("Batch", 75.dp, true)
+                    TableCell("Cent", 65.dp, true)
+                    TableCell("Freight", 130.dp, true)
+                    TableCell("Rec Date", 90.dp, true)
+                    TableCell("Remarks", 110.dp, true)
                 }
-            } else {
-                items(matchingItems, key = { it.id }) { item ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(hScroll)
-                            .clickable { selectedItem = item }
-                            .padding(vertical = 10.dp, horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TableCell(item.skuId, 95.dp)
-                        TableCell(item.skuName, 130.dp)
-                        TableCell(item.size, 70.dp)
-                        TableCell(item.category, 85.dp)
-                        TableCell(item.subCategory, 80.dp)
-                        TableCell(item.colour, 75.dp)
-                        TableCell(item.shape, 75.dp)
-                        TableCell(item.oneTp, 65.dp)
-                        TableCell(item.unit, 65.dp)
-                        TableCell(item.batchNo, 75.dp)
-                        TableCell(item.centRmb.toString(), 65.dp)
-                        TableCell(item.ferigdSingleLine(), 125.dp)
-                        TableCell("${AbmsDateUtils.formatMoney(item.openingQty)} / ${AbmsDateUtils.formatMoney(item.inHandQty)}", 105.dp)
-                        TableCell(item.recDate, 90.dp)
-                        TableCell(item.remarks, 110.dp)
+                HorizontalDivider(color = AbmsGold.copy(alpha = 0.7f))
+
+                LazyColumn(modifier = Modifier.weight(1f)) {
+                    if (matchingItems.isEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(AbmsStrings.t(lang, "No matching items in inventory.", "کوئی آئٹم نہیں ملا۔"), color = Color(0xFFCBD5E1))
+                            }
+                        }
+                    } else {
+                        items(matchingItems, key = { it.id }) { item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(hScroll)
+                                    .clickable(enabled = canEdit) { selectedItem = item }
+                                    .padding(vertical = 10.dp, horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TableCell(item.skuId, 95.dp)
+                                TableCell(item.skuName, 130.dp)
+                                TableCell("${AbmsDateUtils.formatMoney(item.inHandQty)} ${item.unit}", 80.dp)
+                                TableCell(item.size, 70.dp)
+                                TableCell(item.category, 85.dp)
+                                TableCell(item.subCategory, 80.dp)
+                                TableCell(item.colour, 75.dp)
+                                TableCell(item.shape, 75.dp)
+                                TableCell(item.oneTp, 65.dp)
+                                TableCell(item.unit, 65.dp)
+                                TableCell(item.batchNo, 75.dp)
+                                TableCell(item.centRmb.toString(), 65.dp)
+                                TableCell(item.ferigdSingleLine(), 130.dp)
+                                TableCell(item.recDate, 90.dp)
+                                TableCell(item.remarks, 110.dp)
+                            }
+                            HorizontalDivider(thickness = 0.8.dp, color = AbmsDarkBorder)
+                        }
                     }
-                    HorizontalDivider(thickness = 0.8.dp, color = MaterialTheme.colorScheme.outline)
                 }
             }
         }
 
-        // Cart bottom bar
+        // Cart bottom card (#13233F)
         if (cart.isNotEmpty()) {
             val cartTotal = cart.sumOf { it.lineTotal }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(AbmsNavy)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "${cart.size} ${AbmsStrings.t(lang, "Items in Cart", "آئٹمز کارٹ میں")}",
-                        color = AbmsGold,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "PKR ${AbmsDateUtils.formatMoney(cartTotal)}",
-                        color = androidx.compose.ui.graphics.Color.White,
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
-                Button(
-                    onClick = { showCheckoutDialog = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = AbmsGold, contentColor = AbmsNavy),
-                    modifier = Modifier.testTag("sale_checkout_button")
+            AbmsCard(borderColor = AbmsGold.copy(alpha = 0.6f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.ShoppingCartCheckout, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(AbmsStrings.t(lang, "Checkout", "بل مکمل کریں"), fontWeight = FontWeight.Bold)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${cart.size} ${AbmsStrings.t(lang, "Items in Cart", "آئٹمز کارٹ میں")}",
+                            color = AbmsGold,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "PKR ${AbmsDateUtils.formatMoney(cartTotal)}",
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Button(
+                        onClick = { showCheckoutDialog = true },
+                        colors = abmsGoldButtonColors(),
+                        modifier = Modifier.height(48.dp).testTag("sale_checkout_button")
+                    ) {
+                        Icon(Icons.Default.ShoppingCartCheckout, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(AbmsStrings.t(lang, "Checkout", "بل مکمل کریں"), fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
     }
 
-    // Item Click -> Sale Pricing Sheet (In Hand Locked Read-Only, Qty Manual, Price +10%/15%/20%/Custom/Manual)
     selectedItem?.let { item ->
         SaleItemAddToCartDialog(
             item = item,
@@ -294,7 +312,6 @@ fun SaleScreen(
         )
     }
 
-    // Checkout Dialog
     var pendingOverrideCheckout by remember { mutableStateOf<ActionOutcome.DuplicateNeedsOverride?>(null) }
     var lastCheckoutArgs by remember { mutableStateOf<Triple<String, PartyEntity?, Triple<String, String, Triple<PaymentMethod, Double, Pair<Boolean, String>>>>?>(null) }
 
@@ -345,8 +362,7 @@ fun SaleScreen(
                         else -> Unit
                     }
                 }
-            },
-            onNeedsOverride = { _, _ -> }
+            }
         )
     }
 
@@ -381,7 +397,6 @@ fun SaleScreen(
         )
     }
 
-    // Requirement 11: After Sale -> Send Invoice
     completedSaleTx?.let { tx ->
         SendDocumentDialog(
             title = "${AbmsStrings.t(lang, "Send Invoice", "انوائس بھیجیں")} #${tx.invoiceNo}",
@@ -399,7 +414,6 @@ fun SaleScreen(
         )
     }
 
-    // Requirement 15: Return / Wapsi Dialog
     if (showReturnDialog) {
         ReturnWapsiDialog(
             lang = lang,
@@ -448,7 +462,7 @@ private fun TableCell(text: String, width: Dp, header: Boolean = false) {
         text = text.ifBlank { "-" },
         style = if (header) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodySmall,
         fontWeight = if (header) FontWeight.Bold else FontWeight.Normal,
-        color = if (header) AbmsGold else MaterialTheme.colorScheme.onSurface,
+        color = if (header) AbmsGold else Color.White,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier
@@ -465,15 +479,15 @@ private fun SaleItemAddToCartDialog(
     onAddToCart: (SaleCartLine) -> Unit
 ) {
     var qtyText by remember { mutableStateOf("1") }
-    var pricingMode by remember { mutableStateOf("10%") }
+    var pricingMode by remember { mutableStateOf("+10%") }
     var customPctText by remember { mutableStateOf("25") }
     var manualPriceText by remember { mutableStateOf(item.pricePkr.toString()) }
 
     val baseCost = if (item.costPkr > 0) item.costPkr else item.pricePkr
     val computedUnitPrice = when (pricingMode) {
-        "10%" -> baseCost * 1.10
-        "15%" -> baseCost * 1.15
-        "20%" -> baseCost * 1.20
+        "+10%" -> baseCost * 1.10
+        "+15%" -> baseCost * 1.15
+        "+20%" -> baseCost * 1.20
         "Custom %" -> baseCost * (1.0 + ((customPctText.toDoubleOrNull() ?: 0.0) / 100.0))
         else -> manualPriceText.toDoubleOrNull() ?: 0.0
     }
@@ -482,7 +496,10 @@ private fun SaleItemAddToCartDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${item.skuId} • ${item.skuName}", fontWeight = FontWeight.Bold) },
+        containerColor = AbmsNavySurface,
+        titleContentColor = AbmsGold,
+        textContentColor = Color.White,
+        title = { Text("${item.skuId} • ${item.skuName}", fontWeight = FontWeight.Bold, color = AbmsGold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // In Hand Locked Read-Only
@@ -512,10 +529,11 @@ private fun SaleItemAddToCartDialog(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    listOf("10%", "15%", "20%", "Custom %", "Manual").forEach { mode ->
+                    listOf("+10%", "+15%", "+20%", "Custom %", "Manual").forEach { mode ->
                         FilterChip(
                             selected = pricingMode == mode,
                             onClick = { pricingMode = mode },
+                            colors = abmsFilterChipColors(),
                             label = { Text(mode) }
                         )
                     }
@@ -542,7 +560,8 @@ private fun SaleItemAddToCartDialog(
                 }
                 Text(
                     text = "${AbmsStrings.t(lang, "Unit Price:", "فی یونٹ:")} PKR ${AbmsDateUtils.formatMoney(computedUnitPrice)} | ${AbmsStrings.t(lang, "Total:", "کل:")} PKR ${AbmsDateUtils.formatMoney(computedUnitPrice * qtyVal)}",
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = AbmsGold
                 )
             }
         },
@@ -562,16 +581,17 @@ private fun SaleItemAddToCartDialog(
                         )
                     )
                 },
-                enabled = !invalidQty && computedUnitPrice > 0.0
+                enabled = !invalidQty && computedUnitPrice > 0.0,
+                colors = abmsGoldButtonColors()
             ) {
                 Icon(Icons.Default.AddShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
-                Text(AbmsStrings.t(lang, "Add to Cart", "کارٹ میں شامل کریں"))
+                Text(AbmsStrings.t(lang, "Add to Cart", "کارٹ میں شامل کریں"), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(AbmsStrings.t(lang, "Back", "واپس"))
+                Text(AbmsStrings.t(lang, "Back", "واپس"), color = AbmsGold)
             }
         }
     )
@@ -586,8 +606,7 @@ private fun SaleCheckoutDialog(
     onConfirm: (
         invNo: String, party: PartyEntity?, walkName: String, walkPhone: String,
         method: PaymentMethod, paid: Double, dispatched: Boolean, remarks: String, overrideReason: String?
-    ) -> Unit,
-    onNeedsOverride: (String, String) -> Unit
+    ) -> Unit
 ) {
     val total = cart.sumOf { it.lineTotal }
     var invoiceNo by remember { mutableStateOf("INV-${System.currentTimeMillis().toString().takeLast(6)}") }
@@ -601,7 +620,10 @@ private fun SaleCheckoutDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(AbmsStrings.t(lang, "Sale Checkout", "بل مکمل کریں"), fontWeight = FontWeight.Bold) },
+        containerColor = AbmsNavySurface,
+        titleContentColor = AbmsGold,
+        textContentColor = Color.White,
+        title = { Text(AbmsStrings.t(lang, "Sale Checkout", "بل مکمل کریں"), fontWeight = FontWeight.Bold, color = AbmsGold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -638,6 +660,7 @@ private fun SaleCheckoutDialog(
                         FilterChip(
                             selected = paymentMethod == method,
                             onClick = { paymentMethod = method },
+                            colors = abmsFilterChipColors(),
                             label = { Text(if (lang == AppLanguage.UR) method.labelUr else method.labelEn) }
                         )
                     }
@@ -664,18 +687,21 @@ private fun SaleCheckoutDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
-                onConfirm(
-                    invoiceNo, selectedCustomer, walkName, walkPhone,
-                    paymentMethod, paidText.toDoubleOrNull() ?: 0.0, dispatched, remarks, null
-                )
-            }) {
-                Text(AbmsStrings.t(lang, "Confirm & Send Invoice", "محفوظ کریں"))
+            Button(
+                onClick = {
+                    onConfirm(
+                        invoiceNo, selectedCustomer, walkName, walkPhone,
+                        paymentMethod, paidText.toDoubleOrNull() ?: 0.0, dispatched, remarks, null
+                    )
+                },
+                colors = abmsGoldButtonColors()
+            ) {
+                Text(AbmsStrings.t(lang, "Confirm & Send Invoice", "محفوظ کریں"), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(AbmsStrings.t(lang, "Back", "واپس"))
+                Text(AbmsStrings.t(lang, "Back", "واپس"), color = AbmsGold)
             }
         }
     )
@@ -699,7 +725,10 @@ private fun ReturnWapsiDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(AbmsStrings.t(lang, "Return / Wapsi", "واپسی (Return)"), fontWeight = FontWeight.Bold) },
+        containerColor = AbmsNavySurface,
+        titleContentColor = AbmsGold,
+        textContentColor = Color.White,
+        title = { Text(AbmsStrings.t(lang, "Return / Wapsi", "واپسی (Return)"), fontWeight = FontWeight.Bold, color = AbmsGold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (sales.isEmpty()) {
@@ -739,6 +768,7 @@ private fun ReturnWapsiDialog(
                             FilterChip(
                                 selected = method == m,
                                 onClick = { method = m },
+                                colors = abmsFilterChipColors(),
                                 label = { Text(m.labelEn) }
                             )
                         }
@@ -755,24 +785,27 @@ private fun ReturnWapsiDialog(
         },
         confirmButton = {
             if (selectedSale != null && selectedLine != null) {
-                Button(onClick = {
-                    val qty = returnQtyText.toDoubleOrNull() ?: 0.0
-                    onConfirmReturn(
-                        selectedSale!!,
-                        selectedLine!!.itemId,
-                        qty,
-                        selectedLine!!.unitPrice,
-                        method,
-                        remarks
-                    )
-                }) {
-                    Text(AbmsStrings.t(lang, "Process Return", "واپسی درج کریں"))
+                Button(
+                    onClick = {
+                        val qty = returnQtyText.toDoubleOrNull() ?: 0.0
+                        onConfirmReturn(
+                            selectedSale!!,
+                            selectedLine!!.itemId,
+                            qty,
+                            selectedLine!!.unitPrice,
+                            method,
+                            remarks
+                        )
+                    },
+                    colors = abmsGoldButtonColors()
+                ) {
+                    Text(AbmsStrings.t(lang, "Process Return", "واپسی درج کریں"), fontWeight = FontWeight.Bold)
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(AbmsStrings.t(lang, "Back", "واپس"))
+                Text(AbmsStrings.t(lang, "Back", "واپس"), color = AbmsGold)
             }
         }
     )
